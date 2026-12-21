@@ -66,7 +66,9 @@ sealed class Bindings {
             var clear=new Button{Content="清除",Width=58,Margin=new Thickness(6,0,0,0)};
             DockPanel.SetDock(clear,Dock.Right);row.Children.Add(clear);
             clear.Click+=(s,e)=>{next[j]=0;pending=-1;refresh();};
-            var label=new TextBlock{Text=labels[i],Width=141,VerticalAlignment=VerticalAlignment.Center};
+            var label=new StackPanel{Width=151,Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+            label.Children.Add(Desktop.Glyph(new[]{"shield","shield","shield","mic","head","talk"}[i],"#625537",17));
+            label.Children.Add(new TextBlock{Text=labels[i],FontSize=13,Margin=new Thickness(6,0,0,0),VerticalAlignment=VerticalAlignment.Center});
             row.Children.Add(label);
             slots[i]=new Button{Padding=new Thickness(4,9,4,9),FontSize=13};
             slots[i].Click+=(s,e)=>{pending=j;refresh();};

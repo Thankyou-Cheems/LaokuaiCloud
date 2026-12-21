@@ -24,3 +24,7 @@ __pycache__/
 /friends/*.zip
 **/group-password.txt
 **/secret.env
+/friends/console.env
+/friends/machine-id
+/friends/managed/
+**/web-login.txt
