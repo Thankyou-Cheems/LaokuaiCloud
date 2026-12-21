@@ -2,8 +2,8 @@
 param()
 $ErrorActionPreference='Stop'
 $local=Join-Path (Split-Path $PSScriptRoot) '.local'
-$dest=Join-Path $local 'Laokuai-Friends-05-win-x64.zip'
-$files=@("$local/friends/Laokuai.exe","$local/friends/NAudio.dll","$local/friends/Concentus.dll","$PSScriptRoot/使用说明.txt","$PSScriptRoot/licenses/NAudio.txt","$PSScriptRoot/licenses/concentus.txt")
+$dest=Join-Path $local 'Laokuai-Friends-06-win-x64.zip'
+$files=@("$local/friends/Laokuai.exe","$local/friends/NAudio.dll","$local/friends/LaokuaiDSP.dll","$local/friends/SpeexDSP.txt","$local/friends/Concentus.dll","$PSScriptRoot/使用说明.txt","$PSScriptRoot/licenses/NAudio.txt","$PSScriptRoot/licenses/concentus.txt")
 Compress-Archive -LiteralPath $files -DestinationPath $dest -Force
 $stage=Join-Path $local ("verify-"+[Guid]::NewGuid().ToString('N'))
 Expand-Archive -LiteralPath $dest -DestinationPath $stage

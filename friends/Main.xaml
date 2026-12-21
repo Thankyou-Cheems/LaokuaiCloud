@@ -15,13 +15,14 @@
  <Setter Property="IsMoveToPointEnabled" Value="True"/>
  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
   <Grid Height="24" Background="Transparent">
-   <Border Height="3" Background="#B9AE91"/>
+   <Border x:Name="railBase" Height="3" Background="#B9AE91"/>
    <Track x:Name="PART_Track">
-    <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Height="3" Background="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Slider}}"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+    <Track.DecreaseRepeatButton><RepeatButton x:Name="railValue" Command="Slider.DecreaseLarge" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Height="3" Background="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Slider}}"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
     <Track.Thumb><Thumb Width="12" Height="12"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border CornerRadius="6" Background="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Slider}}" Cursor="Hand"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
     <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
    </Track>
   </Grid>
+  <ControlTemplate.Triggers><Trigger Property="Tag" Value="live"><Setter TargetName="railBase" Property="Opacity" Value="0"/><Setter TargetName="railValue" Property="Opacity" Value="0"/></Trigger></ControlTemplate.Triggers>
  </ControlTemplate></Setter.Value></Setter>
 </Style>
 
@@ -60,7 +61,7 @@
     <Path Fill="#FFCC03" Data="M0,0H48V37L37,48H0Z"/>
     <Path Stroke="#232921" StrokeThickness="3.6" Data="M10,20V28 M17,13V35 M24,8V40 M31,16V32 M38,21V27"/>
    </Canvas></Viewbox>
-   <StackPanel Margin="13,-2,0,0"><TextBlock Text="唠蒯" FontSize="26" FontWeight="Bold" Foreground="#FFFDF4"/><TextBlock Text="LAOKUAI    /    05" FontFamily="Bahnschrift" FontSize="11" Foreground="#E0C799"/></StackPanel>
+   <StackPanel Margin="13,-2,0,0"><TextBlock Text="唠蒯" FontSize="26" FontWeight="Bold" Foreground="#FFFDF4"/><TextBlock Text="LAOKUAI    /    06" FontFamily="Bahnschrift" FontSize="11" Foreground="#E0C799"/></StackPanel>
   </StackPanel>
   <Grid Grid.Row="1">
    <StackPanel x:Name="Setup" VerticalAlignment="Center" Margin="0,0,0,46">
@@ -115,8 +116,8 @@
   </DockPanel>
  </Border>
  <Grid x:Name="Columns" Grid.Row="2" Margin="4,8,3,0" Visibility="Collapsed">
-  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="44"/><ColumnDefinition Width="180"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="126"/></Grid.ColumnDefinitions>
-  <TextBlock x:Name="Who" Text="好友" Style="{StaticResource Small}"/><TextBlock Grid.Column="1" Text="语音" Style="{StaticResource Small}"/><TextBlock Grid.Column="2" Text="连接质量" Style="{StaticResource Small}"/><TextBlock Grid.Column="3" x:Name="AutoCol" Width="68" Text="均衡 dB" Style="{StaticResource Small}" ToolTip="每位好友的实时自动增益，不包含手动音量"/><TextBlock Grid.Column="4" x:Name="LastCol" Text="所在频道" Style="{StaticResource Small}"/>
+  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="44"/><ColumnDefinition Width="180"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+  <TextBlock x:Name="Who" Text="好友" Style="{StaticResource Small}"/><TextBlock Grid.Column="1" Text="语音" Style="{StaticResource Small}"/><TextBlock Grid.Column="2" Text="连接质量" Style="{StaticResource Small}"/><TextBlock Grid.Column="3" x:Name="LastCol" Text="所在频道" Style="{StaticResource Small}"/>
  </Grid>
  <ScrollViewer x:Name="Roster" Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,1,0,6" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="List"/></ScrollViewer>
  <StackPanel x:Name="Empty" Grid.Row="2" Grid.RowSpan="2" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,15">
@@ -149,8 +150,18 @@
   <Border.Effect><DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.32"/></Border.Effect>
   <StackPanel>
    <DockPanel><Button x:Name="ClosePane" Background="#394138" DockPanel.Dock="Right" ToolTip="关闭" Padding="6,5"/><ContentControl x:Name="PaneTitle" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/></DockPanel>
-   <ScrollViewer Margin="0,10,0,0" MaxHeight="240" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Choices"/></ScrollViewer>
+   <ScrollViewer Margin="0,10,0,0" x:Name="PortScroll" MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Choices"/></ScrollViewer>
    <StackPanel x:Name="Master" Margin="0,10,0,0"><DockPanel><TextBlock Text="收听音量" Foreground="#F5F5EB" FontSize="13"/><TextBlock x:Name="Percent" HorizontalAlignment="Right" Foreground="#FFCC03"/></DockPanel><Slider x:Name="OutputVolume" Foreground="#FFCC03" Minimum="0" Maximum="150" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" ToolTip="仅调整唠蒯，双击恢复 100%"/></StackPanel>
+   <StackPanel x:Name="CaptureOptions" Margin="0,6,0,0">
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <CheckBox x:Name="Noise" Content="麦克风降噪" Style="{StaticResource Toggle}" FontSize="13" Margin="0,0,10,0" ToolTip="降低风扇等持续背景噪声"/>
+     <CheckBox x:Name="Echo" Content="回声消除" Style="{StaticResource Toggle}" FontSize="13" Margin="10,0,0,0" Grid.Column="1" ToolTip="使用唠蒯播放的声音作为参考，降低扬声器回传"/>
+    </Grid>
+    <DockPanel Margin="0,5,0,0"><TextBlock Text="开麦灵敏度" Foreground="#F5F5EB" FontSize="13"/><TextBlock x:Name="Threshold" HorizontalAlignment="Right" Foreground="#FFCC03" FontSize="13"/></DockPanel>
+    <Slider x:Name="Sensitivity" Foreground="#FFCC03" Minimum="25" Maximum="65" Value="47" IsSnapToTickEnabled="True" TickFrequency="1" ToolTip="向右更灵敏，双击恢复 −47 dBFS"/>
+    <DockPanel><TextBlock Text="减少误触" Foreground="#BCC3B5" FontSize="11"/><TextBlock Text="捕捉轻声" Foreground="#BCC3B5" FontSize="11" HorizontalAlignment="Right"/></DockPanel>
+   </StackPanel>
+   <CheckBox x:Name="Chimes" Content="频道与麦克风提示音" Style="{StaticResource Toggle}" FontSize="13"/>
    <TextBlock x:Name="PaneHint" Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap" LineHeight="19" Foreground="#D6DBCA"/>
    <Button x:Name="DeviceCheck" Margin="0,10,0,0" Height="32" Padding="0" Background="#E0C799" FontSize="13"/>
    <Border x:Name="TestRail" Visibility="Collapsed" Background="#687060" Margin="0,10,0,0" Height="6"><Border x:Name="TestLevel" Width="0" HorizontalAlignment="Left" Background="#FFCC03"/></Border>

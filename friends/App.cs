@@ -30,17 +30,20 @@ partial class Desktop {
     readonly DispatcherTimer hotkeys=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(25)};
     bool editing,wasMic,wasDeaf;
     void ToggleMic(){
-        if(checkIn!=null){Notify("请先结束麦克风测试。");return;}
+        if(checkUntil!=0&&group?.Muted!=false){Notify("请先结束设备测试。");return;}
         if(group==null||group.Room==0||group.Deaf)return;
         if(group.Muted&&ports!=null&&(microphone==null||speaker==null)){Notify("请点下方箭头选择可用的麦克风和收听设备。");return;}
         group.Muted=!group.Muted;group.Pulse();Render();
+        Announce(group.Muted?Cue.Mute:Cue.Unmute);
     }
     void ToggleDeaf(){
         if(group==null||group.Room==0)return;
+        if(checkUntil!=0){StopCheck();DrawPanel();}
         group.Muted=true;group.Deaf=!group.Deaf;
         sound?.Dispose();sound=null;
         lock(group.Sync)foreach(var p in group.Peers.Values)p.Reset();
         group.Pulse();Render();
+        Announce(group.Deaf?Cue.Deafen:Cue.Listen);
         Notify(group.Deaf?"已关闭收听和麦克风":"已恢复收听，麦克风仍保持静音");
     }
     void CheckKeys(){
@@ -88,7 +91,7 @@ partial class Desktop {
         B("Leave").Click+=(s,e)=>Room(0);
         B("Disconnect").Click+=(s,e)=>Disconnect(true);
         B("Trace").Click+=(s,e)=>{
-            try{Clipboard.SetText("唠蒯 05 / EasyTier 2.7.1 / 直连指标为节点时延和丢包率"+Environment.NewLine+string.Join(Environment.NewLine,trace));Notify("已复制近期诊断，不含昵称、地址或密码。");}
+            try{Clipboard.SetText("唠蒯 06 / EasyTier 2.7.1 / 直连指标为节点时延和丢包率"+Environment.NewLine+string.Join(Environment.NewLine,trace));Notify("已复制近期诊断，不含昵称、地址或密码。");}
             catch{Notify("剪贴板忙，请稍后再试。");}
         };
         B("Copy").Click+=(s,e)=>{if(local!=null)try{Clipboard.SetText(local);Notify("游戏地址已复制");}catch{Notify("请稍后重试复制");}};
@@ -129,7 +132,8 @@ partial class Desktop {
         app.Run(view);
     }
     public void Screenshot(string file,bool online,bool crowded=false,bool roomTab=false,bool small=false,string panelName=""){
-        Master.Value=100;C("Balance").IsChecked=C("Protect").IsChecked=true;
+        Master.Value=100;Sensitivity.Value=47;
+        C("Noise").IsChecked=C("Echo").IsChecked=C("Chimes").IsChecked=C("Balance").IsChecked=C("Protect").IsChecked=true;
         if(online){
             Get<StackPanel>("Setup").Visibility=Visibility.Collapsed;Get<StackPanel>("Online").Visibility=Visibility.Visible;
             T("Me").Text="青竹";T("State").Text="游戏网络已连接";T("Detail").Text="模拟数据";
@@ -233,6 +237,7 @@ partial class Desktop {
         finally{connecting=false;B("Join").IsEnabled=true;}
     }
     void Drop(){
+        StopCue();previousMembers=null;
         sound?.Dispose();sound=null;group?.Dispose();group=null;local=null;identity=null;
         rows.Clear();Get<StackPanel>("List").Children.Clear();
     }
@@ -250,7 +255,8 @@ partial class Desktop {
         if(room==group.Room){SelectRoster(room>0);return;}
         showRoom=room>0;Get<ScrollViewer>("Roster").ScrollToTop();
         sound?.Dispose();sound=null;
-        group.Join(room);wasMic=wasDeaf=true;retry=0;Notify(room==0?"语音已退出，游戏联机保持不变。":"已加入，麦克风默认静音。",3);Render();
+        group.Join(room);previousMembers=null;lastPeerCue=Group.Now;Announce(room==0?Cue.Leave:Cue.Join);
+        wasMic=wasDeaf=true;retry=0;Notify(room==0?"语音已退出，游戏联机保持不变。":"已加入，麦克风默认静音。",3);Render();
     }
     async void Poll(){
         if(busy||helper==null)return;
@@ -299,14 +305,14 @@ partial class Desktop {
                 sound.Dispose();sound=null;group.Muted=true;
             }
             if(active&&sound==null&&speaker!=null&&now>=retry){
-                try{sound=new Sound(group,speaker,microphone);sound.Start();}
+                try{sound=new Sound(group,speaker,microphone,options){Trial=trial?.Filter};sound.Start();}
                 catch{sound?.Dispose();sound=null;group.Muted=true;retry=now+6500;Notify("无法打开收听设备，请点耳机旁的箭头切换。",7);}
             }
             if(sound!=null&&!sound.UpdateMicrophone()){
                 group.Muted=true;group.Pulse();Notify("麦克风不可用，仍可收听。请检查系统授权或切换输入设备。",9);
             }
         }
-        Render();
+        NoticeMembers(now);Render();
     }
     bool showRoom;
     FriendLine selfRow;
@@ -385,7 +391,7 @@ partial class Desktop {
         if(Group.Now>=mark)T("Hint").Text=group!=null&&!hub&&(Group.Now-started)>18000?"群节点未响应，请核对密码和网络。已有直连仍可继续使用。":room==0?"退出语音房不会断开游戏网络。":"换房时会自动静音，个人音量只影响你的收听。";
     }
     void ExerciseTabs(){
-        nick="本机";
+        nick="本机";C("Chimes").IsChecked=false;
         using(group=new Group("127.0.0.40",nick)){
             lock(group.Sync){
                 for(int i=1;i<=12;i++){
@@ -397,7 +403,16 @@ partial class Desktop {
             Render();
             click("R1");
             if(!showRoom||rows.Count!=4||selfRow==null||!group.Muted)throw new Exception("Room roster");
-            rows["1"].Volume.Value=.65;
+            var row=rows["1"];
+            row.Volume.Value=.65;
+            DrawGain(row,.65f,6.02);
+            if(row.Gain.Text!="130%"||Math.Abs(row.Live.Width-72.8)>.1||Math.Abs(row.Volume.Value-.65)>.001)throw new Exception("Live gain changed manual volume");
+            DrawGain(row,.65f,-6.02);
+            if(row.Gain.Text!="33%"||row.Live.Width>=20)throw new Exception("Gain cut");
+            DrawGain(row,0,12);
+            if(row.Live.Width!=0||row.Gain.Text!="0%")throw new Exception("Muted gain");
+            Sensitivity.Value=38;
+            if(options.Threshold!=-38)throw new Exception("Sensitivity mapping");
             click("Mic");
             click("AllTab");
             if(showRoom||rows.Count!=12||selfRow!=null||group.Muted||group.Room!=1)throw new Exception("Online tab affected voice");
@@ -440,7 +455,7 @@ partial class Desktop {
                 var ports=AudioPort.Scan();
                 File.WriteAllText("devices-test.txt","Inputs "+ports.Count(p=>p.Input)+"/"+NAudio.Wave.WaveIn.DeviceCount+" outputs "+ports.Count(p=>!p.Input)+"/"+NAudio.Wave.WaveOut.DeviceCount+" defaults "+ports.Count(p=>p.Default));return 0;
             }
-            if(args.Length==1&&args[0]=="--test"){Tests.Run();new Desktop().ExerciseTabs();File.AppendAllText("test.txt","Roster controls, isolation, mute, volume, room switch and leave passed"+Environment.NewLine);return 0;}
+            if(args.Length==1&&args[0]=="--test"){Tests.Run();new Desktop().ExerciseTabs();File.AppendAllText("test.txt","Roster, live gain, sensitivity, devices, room switch and leave passed"+Environment.NewLine);return 0;}
             if(args.Length==1&&args[0]=="--preview"){
                 new Desktop().Screenshot("start.png",false);
                 new Desktop().Screenshot("start-small.png",false,false,false,true);

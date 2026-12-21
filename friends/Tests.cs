@@ -12,6 +12,7 @@ static class Tests {
     public static void Run(){
         Network.Check();
         var report=new List<string>();
+        AudioChecks.Run(report);
         Check(!Network.GameOptions(false).Contains("broadcast")&&Network.GameOptions(true).Contains("--enable-udp-broadcast-relay true")&&Network.GameOptions(false).Contains("--listeners udp://0.0.0.0:0"),"broadcast opt in");
         Check(AudioPort.Meter(-90)==0&&AudioPort.Meter(-30)==50&&AudioPort.Meter(2)==100,"meter");
         var ports=new[]{new AudioPort{Id="a",Input=true,Default=true},new AudioPort{Id="b",Default=true}};

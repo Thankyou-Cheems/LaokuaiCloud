@@ -95,7 +95,8 @@ partial class Desktop {
     }
     sealed class FriendLine {
         public Border Border,Avatar;
-        public TextBlock Nick,Channel,PathName,Metric,Gain,Auto;
+        public TextBlock Nick,Channel,PathName,Metric,Gain;
+        public Border Live;
         public ContentControl Status,Speaker;
         public Border[] Bars;
         public Slider Volume;
@@ -117,7 +118,7 @@ partial class Desktop {
     }
     static Grid RowGrid(bool room){
         var line=new Grid{Margin=new Thickness(4,0,3,0)};
-        foreach(int w in new[]{0,44,180,room?68:0,126})line.ColumnDefinitions.Add(new ColumnDefinition{Width=line.ColumnDefinitions.Count==0?new GridLength(1,GridUnitType.Star):new GridLength(w)});
+        foreach(int w in new[]{0,44,180,room?194:126})line.ColumnDefinitions.Add(new ColumnDefinition{Width=line.ColumnDefinitions.Count==0?new GridLength(1,GridUnitType.Star):new GridLength(w)});
         return line;
     }
     void RowSize(){
@@ -145,7 +146,7 @@ partial class Desktop {
         var r=new FriendLine();var grid=RowGrid(true);
         Person(r,grid,name,true);
         Place(grid,Label("本机",muted,12),2);
-        r.Channel=Label("",muted,12);Place(grid,r.Channel,4);
+        r.Channel=Label("",muted,12);Place(grid,r.Channel,3);
         Insert(r,grid);return r;
     }
     FriendLine AddRow(Peer p,bool inRoom){
@@ -165,26 +166,39 @@ partial class Desktop {
         Insert(r,line);
         if(!inRoom){
             r.Channel=Label("",muted,12);
-            Place(line,r.Channel,4);return r;
+            Place(line,r.Channel,3);return r;
         }
-        r.Auto=Label("",muted,12);r.Auto.FontWeight=FontWeights.SemiBold;
-        r.Auto.ToolTip="实际自动增益（dB），正值提升轻声，负值压低大声。横线表示没有可听语音。";
-        Place(line,r.Auto,3);
         var audio=Horizontal();
+        var bar=new Grid{Width=124,Margin=new Thickness(5,0,5,0),VerticalAlignment=VerticalAlignment.Center};
+        bar.Children.Add(new Border{Background=Color("#C5C6B7"),Margin=new Thickness(6,0,6,0),Height=5,CornerRadius=new CornerRadius(2)});
+        r.Live=new Border{Height=5,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(6,0,0,0),CornerRadius=new CornerRadius(2)};
+        bar.Children.Add(r.Live);
         r.Speaker=new ContentControl{VerticalAlignment=VerticalAlignment.Center,Cursor=System.Windows.Input.Cursors.Hand};
-        r.Volume=new Slider{Minimum=0,Maximum=2,Width=66,Value=p.Volume,Foreground=Color("#465D3E"),Margin=new Thickness(5,0,5,0),SmallChange=.05,LargeChange=.1};
-        r.Gain=Label("",muted,11);r.Gain.Width=34;r.Gain.TextAlignment=TextAlignment.Right;
+        r.Volume=new Slider{Minimum=0,Maximum=2,Tag="live",Value=p.Volume,Foreground=Color(ink),SmallChange=.05,LargeChange=.1};
+        bar.Children.Add(r.Volume);
+        r.Gain=Label("",muted,12);r.Gain.Width=44;r.Gain.TextAlignment=TextAlignment.Right;
         AutomationProperties.SetName(r.Volume,p.Name+" 的收听音量");
         Action gain=()=>{
-            r.Gain.Text=Math.Round(p.Volume*100)+"%";r.Volume.ToolTip="拖动调节音量，双击恢复 100%";
+            DrawGain(r,p.Volume,0);
             SetIcon(r.Speaker,p.Volume<.001?"silent":"room",p.Volume<.001?bad:muted,p.Volume<.001?"取消本地静音":"仅在本机静音",16);
         };
         double previous=1;
         r.Speaker.MouseLeftButtonUp+=(s,e)=>{if(r.Volume.Value>0){previous=r.Volume.Value;r.Volume.Value=0;}else r.Volume.Value=previous;};
         r.Volume.ValueChanged+=(s,e)=>{p.Volume=(float)r.Volume.Value;volume[p.Id??p.Name]=p.Volume;gain();};
         r.Volume.MouseDoubleClick+=(s,e)=>{r.Volume.Value=1;e.Handled=true;};gain();
-        audio.Children.Add(r.Speaker);audio.Children.Add(r.Volume);audio.Children.Add(r.Gain);Place(line,audio,4);
+        audio.Children.Add(r.Speaker);audio.Children.Add(bar);audio.Children.Add(r.Gain);Place(line,audio,3);
         return r;
+    }
+    static void DrawGain(FriendLine r,float baseline,double db){
+        double value=baseline*Math.Pow(10,db/20);
+        string key=baseline+"|"+Math.Round(db,1);
+        if(r.Live.Tag as string==key)return;
+        r.Live.Tag=key;r.Live.Width=56*Math.Min(2,value);
+        string hue=db>.05?green:db<-.05?"#AC6413":"#65775B";
+        r.Live.Background=Color(hue);
+        r.Gain.Foreground=Color(baseline==0?bad:hue);
+        r.Gain.Text=Math.Round(value*100)+"%";
+        r.Gain.ToolTip=r.Volume.ToolTip="手动 "+Math.Round(baseline*100)+"%  ·  自动 "+db.ToString("+0.0;-0.0;0.0",CultureInfo.InvariantCulture)+" dB  ·  合计 "+r.Gain.Text+"\n拖动圆点设定基准，双击恢复 100%。彩条满格为 200%，不含总音量和限峰。";
     }
     void Paint(FriendLine r,Peer p,int room,long now){
         string voice=p.Voice(room,now),path=p.RouteName(now),quality=p.Link.Describe(now);

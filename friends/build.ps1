@@ -19,6 +19,7 @@ foreach($entry in $files.GetEnumerator()){
     if ((Get-FileHash -LiteralPath $entry.Key).Hash -ne $entry.Value){throw "Unexpected dependency $($entry.Key)"}
     Copy-Item -LiteralPath $entry.Key -Destination $dest -Force
 }
+& "$PSScriptRoot/speex.ps1" -Destination $dest
 $compiler='C:/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin/Roslyn/csc.exe'
 $fx="C:/Program Files (x86)/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.8"
 $refs=@('mscorlib','System','System.Core','System.IO.Compression','System.Drawing','System.Security','System.Xaml','System.Xml','WindowsBase','PresentationCore','PresentationFramework','System.Web.Extensions','System.Windows.Forms','Microsoft.CSharp','Facades/System.Runtime','Facades/System.Collections','Facades/System.IO','Facades/System.Diagnostics.Debug') | ForEach-Object {"/r:$fx/$_.dll"}

@@ -13,6 +13,12 @@ namespace Laokuai {
 partial class Desktop {
     string pane="",inputId=Network.Load("mic-id"),outputId=Network.Load("speaker-id");
     bool scanning,discovery;
+    readonly MicOptions options=new MicOptions();
+    Slider Sensitivity=>Get<Slider>("Sensitivity");
+    void ShowSensitivity(){
+        options.Threshold=-(int)Sensitivity.Value;
+        T("Threshold").Text=options.Threshold+" dBFS";
+    }
     long scanAt;
     AudioPort[] ports;
     AudioPort microphone,speaker;
@@ -32,10 +38,19 @@ partial class Desktop {
             if(pane==name){ClosePane();return;}
             ClosePane();pane=name;DrawPanel();if(name!="Lan")ScanDevices();
         };
-        foreach(string key in new[]{"Balance","Protect"}){
+        if(int.TryParse(Network.Load("threshold"),out int threshold)&&threshold>=25&&threshold<=65)Sensitivity.Value=threshold;
+        ShowSensitivity();
+        Sensitivity.ValueChanged+=(s,e)=>ShowSensitivity();
+        Sensitivity.MouseDoubleClick+=(s,e)=>{Sensitivity.Value=47;e.Handled=true;};
+        foreach(string key in new[]{"Balance","Protect","Noise","Echo","Chimes"}){
             var c=C(key);c.IsChecked=Network.Load(key)!="off";
-            c.Click+=(s,e)=>{SaveOption(key,c.IsChecked==true?"on":"off");Render();};
+            c.Click+=(s,e)=>{
+                options.Noise=C("Noise").IsChecked==true;options.Echo=C("Echo").IsChecked==true;
+                if(key=="Chimes"){if(c.IsChecked==true)Announce(Cue.Unmute);else StopCue();}
+                SaveOption(key,c.IsChecked==true?"on":"off");Render();
+            };
         }
+        options.Noise=C("Noise").IsChecked==true;options.Echo=C("Echo").IsChecked==true;
         if(int.TryParse(Network.Load("master"),out int v)&&v>=0&&v<=150)Master.Value=v;
         Master.ValueChanged+=(s,e)=>{
             T("Percent").Text=Master.Value+"%";
@@ -46,6 +61,7 @@ partial class Desktop {
     }
     void ClosePane(){
         StopCheck();
+        if(pane=="Input")SaveOption("threshold",Sensitivity.Value.ToString(CultureInfo.InvariantCulture));
         if(pane=="Output")SaveOption("master",Master.Value.ToString(CultureInfo.InvariantCulture));
         pane="";Get<Grid>("Overlay").Visibility=Visibility.Collapsed;
     }
@@ -71,6 +87,9 @@ partial class Desktop {
         box.Margin=lan?new Thickness(16,0,0,14):new Thickness(0,0,input?165:26,10);
         Get<ContentControl>("PaneTitle").Content=Caption(symbol,lan?"游戏联机设置":input?"麦克风":"收听设备",paper);
         Get<StackPanel>("Choices").Children.Clear();
+        Get<ScrollViewer>("PortScroll").MaxHeight=input?126:168;
+        Get<StackPanel>("CaptureOptions").Visibility=input?Visibility.Visible:Visibility.Collapsed;
+        C("Chimes").Visibility=pane=="Output"?Visibility.Visible:Visibility.Collapsed;
         Get<StackPanel>("Master").Visibility=pane=="Output"?Visibility.Visible:Visibility.Collapsed;
         T("Percent").Text=Master.Value+"%";
         B("DeviceCheck").Visibility=lan?Visibility.Collapsed:Visibility.Visible;
@@ -83,7 +102,7 @@ partial class Desktop {
         }
         var id=input?inputId:outputId;
         var selected=input?microphone:speaker;
-        B("DeviceCheck").Content=input?"测试麦克风  ·  本地电平 5 秒":"播放测试音";
+        B("DeviceCheck").Content=input?"试麦  ·  录制 5 秒后回放":"播放测试音";
         B("DeviceCheck").IsEnabled=selected!=null;
 
         Option("跟随系统默认",id=="",()=>SelectPort(input,""),symbol);
@@ -128,6 +147,7 @@ partial class Desktop {
         bool refresh=ports==null||!found.Select(p=>p.Id+p.Name+p.Default).SequenceEqual(ports.Select(p=>p.Id+p.Name+p.Default));
         ports=found;microphone=mic;speaker=play;
         if(inputChanged||outputChanged)StopCheck();
+        if(outputChanged&&cueOutput!=null)StopCue();
         if(outputChanged){sound?.Dispose();sound=null;retry=0;}
         if(inputChanged)sound?.ChangeInput(mic);
         if(group!=null&&group.Room>0&&((inputChanged&&mic==null)||(outputChanged&&play==null)||!group.Muted&&(mic==null||play==null))){
@@ -142,70 +162,89 @@ partial class Desktop {
     WaveInEvent checkIn;
     WaveOutEvent checkOut;
     RawSourceWaveStream tone;
-    volatile int testMeter;
+    MicTrial trial;
+    byte[] replay;
     long checkUntil;
-    void StopCheck(){
-        checkUntil=0;
+    void StopCapture(){
         var mic=checkIn;checkIn=null;
+        if(sound!=null)sound.Trial=null;
+        try{mic?.StopRecording();}catch{}
         try{mic?.Dispose();}catch{}
+    }
+    void StopCheck(){
+        checkUntil=0;StopCapture();
+        trial?.Dispose();trial=null;
         try{checkOut?.Dispose();}catch{}
         checkOut=null;tone?.Dispose();tone=null;
+        if(replay!=null){Array.Clear(replay,0,replay.Length);replay=null;}
         Get<Border>("TestRail").Visibility=Visibility.Collapsed;
+    }
+    void PlayCheck(byte[] data){
+        replay=data;
+        tone=new RawSourceWaveStream(new MemoryStream(data),new WaveFormat(48000,16,1));
+        checkOut=new WaveOutEvent{DeviceNumber=speaker.CheckedNumber(),DesiredLatency=80};
+        checkOut.Init(tone);checkOut.Play();checkUntil=Group.Now+data.Length/96+250;
     }
     void TestPort(){
         if(checkUntil!=0){StopCheck();DrawPanel();return;}
         try{
-            var format=new WaveFormat(48000,16,1);
+            StopCue();
+            if(speaker==null||Master.Value==0){T("PaneHint").Text="请先选择收听设备，并调高收听音量。";return;}
             if(pane=="Input"){
-                if(group!=null&&!group.Muted){T("PaneHint").Text="请先静音后再做本地测试。开麦时可直接看底部电平。";return;}
-                var mic=new WaveInEvent{DeviceNumber=microphone.CheckedNumber(),WaveFormat=format,BufferMilliseconds=40};
-                checkIn=mic;testMeter=0;
-                int remaining=48000*2*5;
+                if(group!=null&&!group.Muted){T("PaneHint").Text="请先静音后再试麦。开麦时可直接看底部电平。";return;}
+                var mic=new WaveInEvent{DeviceNumber=microphone.CheckedNumber(),WaveFormat=new WaveFormat(48000,16,1),BufferMilliseconds=20,NumberOfBuffers=4};
+                var test=new MicTrial(options);trial=test;checkIn=mic;
+                if(sound!=null)sound.Trial=test.Filter;
                 mic.DataAvailable+=(s,e)=>{
-                    if(checkIn!=mic||e.BytesRecorded<2)return;
-                    remaining-=e.BytesRecorded;
-                    if(remaining<=0){try{mic.StopRecording();}catch{}return;}
-                    double sum=0;
-                    for(int i=0;i+1<e.BytesRecorded;i+=2){double x=BitConverter.ToInt16(e.Buffer,i);sum+=x*x;}
-                    testMeter=AudioPort.Meter(Level.Db(Math.Sqrt(sum/(e.BytesRecorded/2))/32768));
+                    if(checkIn!=mic)return;
+                    try{if(test.Capture(e.Buffer,e.BytesRecorded))return;}
+                    catch{test.Failed=true;}
+                    try{mic.StopRecording();}catch{}
                 };
-                mic.StartRecording();
-                checkUntil=Group.Now+5000;
+                mic.StartRecording();checkUntil=Group.Now+5050;
                 Get<Border>("TestLevel").Width=0;
                 Get<Border>("TestRail").Visibility=Visibility.Visible;
-                T("PaneHint").Text="请说话，观察下方电平。声音不保存，也不发送。";
+                T("PaneHint").Text="请说话，5 秒后本地回放。不保存，不发送。";
             }else if(pane=="Output"){
-                if(Master.Value==0){T("PaneHint").Text="收听音量为零，请先调高音量。";return;}
                 var samples=new short[19200];
                 for(int i=0;i<samples.Length;i++)
                     samples[i]=(short)(Master.Value*24*Math.Sin(Math.PI*i/samples.Length)*Math.Sin(2*Math.PI*523.25*i/48000));
                 var data=new byte[samples.Length*2];Buffer.BlockCopy(samples,0,data,0,data.Length);
-                tone=new RawSourceWaveStream(new MemoryStream(data),format);
-                checkOut=new WaveOutEvent{DeviceNumber=speaker.CheckedNumber(),DesiredLatency=80};
-                checkOut.Init(tone);checkOut.Play();checkUntil=Group.Now+650;
+                PlayCheck(data);
             }
             B("DeviceCheck").Content="停止测试";
         }catch{StopCheck();T("PaneHint").Text="无法打开设备，请检查授权、占用情况或重新选择。";}
     }
     void TickCheck(){
         if(checkUntil==0)return;
-        if(Group.Now>=checkUntil){StopCheck();DrawPanel();return;}
-        if(checkIn!=null)Get<Border>("TestLevel").Width=testMeter*3.12;
+        if(trial!=null){
+            if(Group.Now<checkUntil&&!trial.Failed){
+                Get<Border>("TestLevel").Width=trial.Meter*3.12;
+                T("PaneHint").Text=(trial.Open?"已触发":"等待开麦")+"  ·  "+Math.Min(5,Math.Ceiling((checkUntil-Group.Now)/1000d))+" 秒后本地回放，声音不会发送。";
+                return;
+            }
+            StopCapture();
+            var data=trial.Finish(Master.Value/100);
+            trial.Dispose();trial=null;
+            Get<Border>("TestRail").Visibility=Visibility.Collapsed;
+            if(data==null||!data.Any(x=>x!=0)){
+                StopCheck();DrawPanel();T("PaneHint").Text=data==null?"采集失败，请重新选择麦克风。":"没有触发开麦，试试向右提高灵敏度。";return;
+            }
+            try{PlayCheck(data);T("PaneHint").Text="正在回放处理后的声音，仅你可听。";B("DeviceCheck").Content="停止回放";}
+            catch{StopCheck();DrawPanel();T("PaneHint").Text="回放失败，请检查收听设备。";}
+            return;
+        }
+        if(Group.Now>=checkUntil){StopCheck();DrawPanel();}
     }
     void BalanceDisplay(Peer[] peers,int room,bool deaf,long now){
         bool on=C("Balance").IsChecked==true;
-        int active=0;
-        T("AutoCol").Visibility=showRoom?Visibility.Visible:Visibility.Collapsed;
+        T("LastCol").Width=showRoom?194:126;
+        if(showRoom)T("LastCol").Text=on?"本地音量  ·  实时均衡":"本地音量";
         foreach(var p in peers){
             bool audible=room>0&&!deaf&&p.Room==room&&p.Volume>0&&Master.Value>0&&now-p.Decoded<550;
-            if(audible)active++;
-            if(!showRoom||p.Room!=room)continue;
-            var cell=rows[p.Id].Auto;
-            string text=!on?"关闭":!audible?"—":p.Gain.ToString("+0.0;-0.0;0.0",CultureInfo.InvariantCulture);
-            if(cell.Text==text)continue;
-            cell.Text=text;cell.Foreground=Color(!on||!audible?muted:p.Gain>0?green:p.Gain<0?"#975717":ink);
+            if(showRoom&&p.Room==room)DrawGain(rows[p.Id],p.Volume,on&&audible?p.Gain:0);
         }
-        T("BalanceState").Text=!on?"仅使用手动音量":room==0?"加入语音后按人调节":deaf||Master.Value==0?"收听已关闭":active>0?"正在均衡  ·  "+active+" 人":"等待队友说话";
+        T("BalanceState").Text=!on?"仅使用手动音量":room==0?"加入语音后按人调节":deaf||Master.Value==0?"收听已关闭":"圆点为手动值，彩条为实际增益";
     }
 }
 }
