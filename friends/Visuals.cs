@@ -100,32 +100,70 @@ partial class Desktop {
     }
     static TextBlock Label(string text,string color,int font=13)=>new TextBlock{Text=text,FontSize=font,Foreground=Color(color),VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
     static void Place(Grid grid,FrameworkElement item,int col){Grid.SetColumn(item,col);grid.Children.Add(item);}
-    FriendLine AddRow(Peer p,int count){
-        bool compact=count>=8;
-        var r=new FriendLine();
-        var line=new Grid{Height=compact?48:count>=6?55:72,Margin=new Thickness(4,0,3,0)};
-        foreach(var w in new[]{0,60,174,126})line.ColumnDefinitions.Add(new ColumnDefinition{Width=w==0?new GridLength(1,GridUnitType.Star):new GridLength(w)});
-        var name=new DockPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0)};
-        var letter=Label(StringInfo.GetNextTextElement(p.Name),ink,compact?14:18);
-        letter.FontWeight=FontWeights.Bold;letter.HorizontalAlignment=HorizontalAlignment.Center;
-        r.Avatar=new Border{Width=compact?30:40,Height=compact?30:40,CornerRadius=new CornerRadius(compact?15:20),Child=letter,Margin=new Thickness(0,0,11,0)};
-        name.Children.Add(r.Avatar);
-        var info=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        r.Nick=Label(p.Name,ink,compact?13:15);r.Nick.FontWeight=FontWeights.SemiBold;
-        r.Channel=Label("",muted,12);r.Channel.Margin=new Thickness(0,compact?1:4,0,0);
-        info.Children.Add(r.Nick);info.Children.Add(r.Channel);name.Children.Add(info);Place(line,name,0);
-        r.Status=new ContentControl{HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,Padding=new Thickness(3)};
+    void Tab(Button button,string title,int count,bool selected){
+        var key=title+count+selected;
+        if(button.Tag as string==key)return;
+        button.Tag=key;
+        var panel=Horizontal();
+        var text=Label(title,selected?ink:muted,17);text.FontWeight=FontWeights.Bold;
+        var number=Label(count.ToString("00"),selected?ink:muted,12);number.FontFamily=new FontFamily("Bahnschrift");
+        panel.Children.Add(text);
+        panel.Children.Add(new Border{Child=number,Padding=new Thickness(6,2,6,1),CornerRadius=new CornerRadius(4),Background=Color(selected?gold:"#E6E6DA"),Margin=new Thickness(8,0,0,0)});
+        button.Content=new Border{Child=panel,BorderBrush=selected?Color(ink):Brushes.Transparent,BorderThickness=new Thickness(0,0,0,2),Padding=new Thickness(0,8,0,7)};
+        AutomationProperties.SetName(button,title+" "+count+" 人"+(selected?"，当前名单":""));
+    }
+    static Grid RowGrid(){
+        var line=new Grid{Margin=new Thickness(4,0,3,0)};
+        foreach(int w in new[]{0,54,207,126})line.ColumnDefinitions.Add(new ColumnDefinition{Width=w==0?new GridLength(1,GridUnitType.Star):new GridLength(w)});
+        return line;
+    }
+    void RowSize(){
+        var panel=Get<StackPanel>("List");
+        double height=Get<ScrollViewer>("Roster").ActualHeight;
+        double target=Math.Min(37,Math.Max(30,Math.Floor(height/12)));
+        foreach(FrameworkElement item in panel.Children)if(item.Height!=target)item.Height=target;
+    }
+    void Insert(FriendLine row,Grid grid){
+        row.Border=new Border{Height=36,BorderBrush=Color("#DDDED2"),BorderThickness=new Thickness(0,0,0,1),Child=grid};
+        Get<StackPanel>("List").Children.Add(row.Border);
+    }
+    void Person(FriendLine r,Grid line,string name,bool self){
+        var cell=new DockPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,9,0)};
+        var initial=Label(StringInfo.GetNextTextElement(name),ink,12);
+        initial.FontWeight=FontWeights.Bold;initial.HorizontalAlignment=HorizontalAlignment.Center;
+        r.Avatar=new Border{Width=24,Height=24,CornerRadius=new CornerRadius(12),Child=initial,Margin=new Thickness(0,0,9,0),Background=Color(self?gold:"#E9E4D2")};
+        cell.Children.Add(r.Avatar);
+        r.Nick=Label(name+(self?"  ·  我":""),ink,13);r.Nick.FontWeight=FontWeights.SemiBold;cell.Children.Add(r.Nick);
+        Place(line,cell,0);
+        r.Status=new ContentControl{HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(3,0,0,0)};
         Place(line,r.Status,1);
-        var conn=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var path=Horizontal();r.Bars=new Border[4];
+    }
+    FriendLine AddSelf(string name){
+        var r=new FriendLine();var grid=RowGrid();
+        Person(r,grid,name,true);
+        Place(grid,Label("本机",muted,12),2);
+        r.Channel=Label("",muted,12);Place(grid,r.Channel,3);
+        Insert(r,grid);return r;
+    }
+    FriendLine AddRow(Peer p,bool inRoom){
+        var r=new FriendLine();
+        var line=RowGrid();
+        Person(r,line,p.Name,false);
+        var conn=Horizontal();
+        var path=Horizontal();path.Height=14;
+        r.Bars=new Border[4];
         for(int j=0;j<4;j++){
             r.Bars[j]=new Border{Width=3,Height=4+j*3,Margin=new Thickness(0,0,2,0),VerticalAlignment=VerticalAlignment.Bottom};
             path.Children.Add(r.Bars[j]);
         }
-        r.PathName=Label("",ink,13);r.PathName.Margin=new Thickness(6,0,0,0);
-        path.Children.Add(r.PathName);conn.Children.Add(path);
-        r.Metric=Label("",muted,12);r.Metric.Margin=new Thickness(0,compact?1:4,0,0);
-        conn.Children.Add(r.Metric);Place(line,conn,2);
+        r.PathName=Label("",ink,12);r.PathName.Width=40;r.PathName.Margin=new Thickness(6,0,0,0);
+        r.Metric=Label("",muted,12);
+        conn.Children.Add(path);conn.Children.Add(r.PathName);conn.Children.Add(r.Metric);Place(line,conn,2);
+        Insert(r,line);
+        if(!inRoom){
+            r.Channel=Label("",muted,12);
+            Place(line,r.Channel,3);return r;
+        }
         var audio=Horizontal();
         r.Speaker=new ContentControl{VerticalAlignment=VerticalAlignment.Center,Cursor=System.Windows.Input.Cursors.Hand};
         r.Volume=new Slider{Minimum=0,Maximum=2,Width=66,Value=p.Volume,Margin=new Thickness(5,0,5,0),SmallChange=.05,LargeChange=.1};
@@ -140,8 +178,6 @@ partial class Desktop {
         r.Volume.ValueChanged+=(s,e)=>{p.Volume=(float)r.Volume.Value;volume[p.Id??p.Name]=p.Volume;gain();};
         r.Volume.MouseDoubleClick+=(s,e)=>{r.Volume.Value=1;e.Handled=true;};gain();
         audio.Children.Add(r.Speaker);audio.Children.Add(r.Volume);audio.Children.Add(r.Gain);Place(line,audio,3);
-        r.Border=new Border{BorderBrush=Color("#D9D9C9"),BorderThickness=new Thickness(0,0,0,1),Child=line};
-        Get<StackPanel>("List").Children.Add(r.Border);
         return r;
     }
     void Paint(FriendLine r,Peer p,int room,long now){
@@ -151,18 +187,21 @@ partial class Desktop {
         bool speaking=voice=="正在说话"||voice=="正在发话";
         bool alert=voice.Contains("未收到")||voice=="连接不稳";
         string glyph=alert?"warning":speaking?"talk":p.Room==0?"game":p.Deaf?"deaf":p.Muted?"mute":p.Protected?"pause":"mic";
-        SetIcon(r.Status,glyph,alert?bad:speaking?green:p.Muted||p.Deaf?"#96604D":muted,voice,22);
+        SetIcon(r.Status,glyph,alert?bad:speaking?green:p.Muted||p.Deaf?"#96604D":muted,voice,18);
         r.Avatar.Background=Color(speaking?"#BFDAA9":p.Room==2?"#D2DEDA":p.Room==3?"#E8DCCF":"#E9E4D2");
         r.Border.Background=Color(speaking?"#E6EEDB":"#00FFFFFF");
         r.Nick.ToolTip=p.Name+"  ·  "+p.Endpoint.Address;
-        r.Channel.Text=alert?voice:rooms[p.Room]+(speaking?"  ·  "+voice:"");
-        r.Channel.Foreground=Color(alert?bad:speaking?green:muted);
+        if(r.Channel!=null){
+            r.Channel.Text=rooms[p.Room];r.Channel.Foreground=Color(p.Room==0?muted:ink);
+        }
+        r.Nick.Foreground=Color(alert?bad:speaking?green:ink);
+        if(alert)r.Nick.ToolTip=voice+" · "+p.Name;
         int level=quality.StartsWith("良好")?4:quality.StartsWith("一般")?3:quality.StartsWith("较差")?1:0;
         string hue=level==4?green:level==3?"#956714":level==1||quality=="无回包"?bad:muted;
         for(int j=0;j<4;j++)r.Bars[j].Background=Color(j<level?hue:"#CCCBBE");
-        r.PathName.Text=path+(level>0?"   "+quality.Substring(0,2):"");r.PathName.Foreground=Color(hue);
+        r.PathName.Text=path;r.PathName.Foreground=Color(hue);
         r.Metric.Text=level==0?quality:quality.Substring(2).Trim().Replace("  丢包","  ·  丢包");
-        r.PathName.ToolTip=r.Metric.ToolTip="语音端口往返探测，最近 20 次统计，至少 5 个样本才评估质量。";
+        r.PathName.ToolTip=r.Metric.ToolTip=quality+" · 语音端口往返探测，最近 20 次统计，至少 5 个样本才评估质量。";
         AutomationProperties.SetName(r.Border,p.Name+" "+rooms[p.Room]+" "+voice+" "+path+" "+quality);
     }
 }

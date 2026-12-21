@@ -60,7 +60,7 @@
     <Path Fill="#FFCC03" Data="M0,0H48V37L37,48H0Z"/>
     <Path Stroke="#232921" StrokeThickness="3.6" Data="M10,20V28 M17,13V35 M24,8V40 M31,16V32 M38,21V27"/>
    </Canvas></Viewbox>
-   <StackPanel Margin="13,-2,0,0"><TextBlock Text="唠蒯" FontSize="26" FontWeight="Bold" Foreground="#FFFDF4"/><TextBlock Text="LAOKUAI    /    03" FontFamily="Bahnschrift" FontSize="11" Foreground="#E0C799"/></StackPanel>
+   <StackPanel Margin="13,-2,0,0"><TextBlock Text="唠蒯" FontSize="26" FontWeight="Bold" Foreground="#FFFDF4"/><TextBlock Text="LAOKUAI    /    04" FontFamily="Bahnschrift" FontSize="11" Foreground="#E0C799"/></StackPanel>
   </StackPanel>
   <Grid Grid.Row="1">
    <StackPanel x:Name="Setup" VerticalAlignment="Center" Margin="0,0,0,14">
@@ -96,11 +96,14 @@
  </Grid>
 </Grid>
 <Grid Grid.Column="1" Margin="26,0">
- <Grid.RowDefinitions><RowDefinition Height="86"/><RowDefinition Height="56"/><RowDefinition Height="34"/><RowDefinition/></Grid.RowDefinitions>
+ <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition Height="38"/><RowDefinition Height="31"/><RowDefinition/></Grid.RowDefinitions>
  <DockPanel VerticalAlignment="Center">
   <Button x:Name="Keys" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Margin="8,0,0,0"/>
   <Button x:Name="Trace" DockPanel.Dock="Right" Style="{StaticResource Quiet}" ToolTip="复制近期联机和语音状态，不含昵称、地址或密码"/>
-  <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock x:Name="Title" Text="在线好友" FontSize="24" FontWeight="Bold"/><TextBlock x:Name="Count" Foreground="#73674D" FontFamily="Bahnschrift" FontSize="20" Margin="10,6,0,0" Text="00"/></StackPanel>
+  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+   <Button x:Name="AllTab" Padding="0" Background="Transparent" ToolTip="显示全群在线好友，保持语音连接"/>
+   <Button x:Name="RoomTab" Padding="0" Margin="20,0,0,0" Background="Transparent" ToolTip="仅显示当前频道的成员"/>
+  </StackPanel>
  </DockPanel>
  <Border Grid.Row="1" Background="#E7E8D9" CornerRadius="5" Padding="15,0">
   <DockPanel VerticalAlignment="Center">
@@ -109,11 +112,11 @@
    <TextBlock x:Name="Detail" Foreground="#59604F" Text="EasyTier  2.7.1" HorizontalAlignment="Right" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
   </DockPanel>
  </Border>
- <Grid x:Name="Columns" Grid.Row="2" Margin="4,12,3,0" Visibility="Collapsed">
-  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="60"/><ColumnDefinition Width="174"/><ColumnDefinition Width="126"/></Grid.ColumnDefinitions>
-  <TextBlock Text="好友 / 频道" Style="{StaticResource Small}"/><TextBlock Grid.Column="1" Text="语音" Style="{StaticResource Small}"/><TextBlock Grid.Column="2" Text="连接质量" Style="{StaticResource Small}"/><TextBlock Grid.Column="3" Text="本地音量" Style="{StaticResource Small}"/>
+ <Grid x:Name="Columns" Grid.Row="2" Margin="4,8,3,0" Visibility="Collapsed">
+  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="54"/><ColumnDefinition Width="207"/><ColumnDefinition Width="126"/></Grid.ColumnDefinitions>
+  <TextBlock x:Name="Who" Text="好友" Style="{StaticResource Small}"/><TextBlock Grid.Column="1" Text="语音" Style="{StaticResource Small}"/><TextBlock Grid.Column="2" Text="连接质量" Style="{StaticResource Small}"/><TextBlock Grid.Column="3" x:Name="LastCol" Text="所在频道" Style="{StaticResource Small}"/>
  </Grid>
- <ScrollViewer x:Name="Roster" Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,2,0,12" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="List"/></ScrollViewer>
+ <ScrollViewer x:Name="Roster" Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,1,0,6" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="List"/></ScrollViewer>
  <StackPanel x:Name="Empty" Grid.Row="2" Grid.RowSpan="2" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,15">
   <Canvas x:Name="Signal" Width="420" Height="204" ClipToBounds="True" IsHitTestVisible="False">
     <Path Stroke="#735F41" StrokeDashArray="4,4" StrokeThickness="1.5" Data="M70,133L210,96L318,50 M210,96L340,151"/>
