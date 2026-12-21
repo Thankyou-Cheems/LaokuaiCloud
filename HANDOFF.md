@@ -1,4 +1,8 @@
-# 当前开发交接
+# 好友联机测试版 01
+
+2026-12-21 起，当前客户端和节点见 [friends/README.md](friends/README.md)。旧 Gryt、SFU 和社区管理服务已停用。下文仅供历史追溯。
+
+## 2026-10 原生语音实验
 
 更新：2026-10-15。唯一开发目录 `D:\Dev\LaokuaiCloud`，当前实验分支 `codex/native-lan-voice`。
 桌面已更新为 `1.13.22-laokuai.native.20261015.3`，账号数据和配置逐项校验未变。易记 MagicDNS

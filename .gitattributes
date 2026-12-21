@@ -14,3 +14,6 @@ components/easytier/patches/laokuai-member-network-20261013.patch -text -whitesp
 components/easytier/patches/laokuai-member-network-20261013.patch-set.json -text
 components/easytier/receipts/member-network-20261013/*.json -text
 components/client/scripts/easytier-windows-feature-profile.json -text
+
+friends/relay.sh text eol=lf
+friends/licenses/*.txt -text -whitespace

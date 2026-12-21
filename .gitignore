@@ -18,3 +18,9 @@ __pycache__/
 /components/client/build/squad/
 /components/client/build/legal/
 /components/client/release-laokuai-beta-*/
+
+/friends/*.exe
+/friends/*.dll
+/friends/*.zip
+**/group-password.txt
+**/secret.env

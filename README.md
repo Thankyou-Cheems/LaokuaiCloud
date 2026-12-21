@@ -1,33 +1,22 @@
-# 唠蒯云
+# 唠蒯 · 好友联机
 
-把 Gryt Chat 多人语音和 EasyTier 2.7 社区联机整合成简单的 Windows 体验。
+[下载 Windows x64 测试版 01](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.1) · [使用说明](friends/使用说明.txt) · [源码与构建](friends/README.md)
 
-目标：首次添加 `voice.ruikang.wang` 输入一次社区密码，保存成员身份；以后
-恢复社区即自动联机。语音优先 P2P，异常恢复 SFU。腾讯云 ET 与 Gryt/SFU
-分开部署，ET 故障不阻断社区认证和 SFU 语音。
+在 Windows 上和朋友玩局域网游戏。群内共用一个游戏网络，语音分三个房间。进房默认静音，换房和退出语音都保留游戏连接。
 
-当前测试版由主进程统一恢复成员身份和自动联机；首次本机授权随社区恢复
-自动出现，不依赖语音房或额外开关。Windows 权限通过按需 UAC 小组件取得，
-聊天窗口保持普通权限。同一次运行中的重连复用权限，退出后停止自己的实例。
-不安装后台服务，因此每次启动联机仍可能出现一次 Windows 系统确认。
+## 第一次使用
 
-自动入网的纯行为测试、应用类型检查和编译已通过；新的真实 UAC/TUN、
-双设备完整客户端与语音回退验收尚未完成，不把旧受控试验算作新版本通过。
-2026-10-13 便携测试包已构建并通过静态及隐藏离线启动检查，精确证据见
-[测试包回执](release/acceptance/autojoin-portable-20261013.json)。
+1. 将测试包完整解压到私人电脑上的可写目录，运行 Laokuai.exe。群密码由群主私下提供。
+2. 首次连接可从 GitHub 获取 [EasyTier 2.7.1](https://github.com/EasyTier/EasyTier/releases/tag/v2.7.1)，或导入同一版本的官方 Windows x86_64 压缩包。客户端会校验文件。
+3. 确认 Windows 授权。EasyTier 会创建虚拟网卡并添加防火墙规则。只加入你信任的群，同一网络内的服务可能对好友可见。
+4. 看到“已接入好友群”后即可联机。加入同一语音房，再点“开启麦克风”。使用耳机效果更好。
 
-- 开发入口：[HANDOFF.md](HANDOFF.md)
-- 当前审视、证据和优先级：[项目审视](docs/PROJECT-REVIEW.md)
-- 精确来源和冻结产物：[release/manifest.json](release/manifest.json)
-- 组件：`components/client`、`voice`、`server`、`sfu`、`easytier`、`landing`
-- PowerShell 7 本地环境：`. ./tools/enter-local-dev.ps1`
-- 根目录轻量检查：`./tools/check-core-contracts.ps1`
-- 轻量绿色包构建：`./tools/build-portable.ps1`（需要已核验的原生/许可材料）
-- 源码分开托管说明：[SOURCE-ACCESS.md](docs/SOURCE-ACCESS.md)
+好友列表显示麦克风与收听状态、P2P 或中继路径、往返延迟和探测丢包率。可单独调每个人的音量，开启动态响度均衡。点“按键设置”可修改丝瓜模式的三个 Squad 通话键，以及开麦、收听和按住说话的快捷键。
 
-本仓库已按用户授权删除旧 GitHub 仓库并同名重建为 PUBLIC，推送清理后的
-历史。六份对应源码附件在
-[源码 Release](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/source-materials-20261013)，
-清理与重建记录见 [历史清理记录](docs/history/2026-10-13-public-cleanup/README.md)。
-测试包只携带许可证、必要声明和源码取得说明，完整源码不随包携带。
-历史交接在 `docs/history/`。
+## 测试范围
+
+语音由成员间传输，收听端混音。EasyTier 优先直连，中继默认按全群合计约 3 Mbps 限速。中继游戏和语音共享带宽，拥塞时会丢包。已做本机 12 节点回环与限速实验。真实异地进局、长时间开麦和设备兼容性仍在测试。掉线时可点“复制诊断”留存近期状态。
+
+## 早期版本
+
+本版代码位于 [friends](friends/)，不依赖原 Gryt / SFU。旧实验、组件、许可证与验收记录用于追溯，旧版结论不适用于本版。见 [旧版开发记录](HANDOFF.md)、[源码材料](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/source-materials-20261013) 和 [历史清理记录](docs/history/2026-10-13-public-cleanup/README.md)。
