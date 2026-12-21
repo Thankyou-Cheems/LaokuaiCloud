@@ -66,11 +66,15 @@ static class Network {
             return new JavaScriptSerializer().Deserialize<Route[]>(json.Result);
         }
     }
-    public static Process Launch(int rpc){
+    public static Process Launch(int rpc,bool discovery){
         return Process.Start(new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName,
-            "--lan "+Process.GetCurrentProcess().Id+" "+rpc){UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden});
+            "--lan "+Process.GetCurrentProcess().Id+" "+rpc+(discovery?" broadcast":"")){UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden});
     }
-    public static int RunHelper(int parentId,int rpc){
+    public static string GameOptions(bool discovery){
+        return "--default-protocol udp --listeners udp://0.0.0.0:0 --lazy-p2p false --disable-relay-data true --private-mode true"+
+            (discovery?" --enable-udp-broadcast-relay true":"");
+    }
+    public static int RunHelper(int parentId,int rpc,bool discovery){
         if(rpc<24000||rpc>27999)return 12;
         using(var parent=Process.GetProcessById(parentId)){
             if(!string.Equals(parent.MainModule.FileName,Process.GetCurrentProcess().MainModule.FileName,StringComparison.OrdinalIgnoreCase))return 13;
@@ -78,8 +82,8 @@ static class Network {
             Check();
             var args="--network-name "+Group+" --secure-mode true --hostname LK-"+rpc+
                 " --instance-name LK-"+rpc+" --rpc-portal 127.0.0.1:"+rpc+
-                " --dev-name "+Adapter+" --dhcp 10.203.217.0/24 --no-listener --disable-relay-data true --private-mode true"+
-                " --peers tcp://124.221.119.113:11015 udp://124.221.119.113:3478 --console-log-level error";
+                " --dev-name "+Adapter+" --dhcp 10.203.217.0/24 "+GameOptions(discovery)+
+                " --peers udp://124.221.119.113:3478 tcp://124.221.119.113:11015 --console-log-level error";
             var start=StartInfo("easytier-core.exe",args);
             start.EnvironmentVariables["ET_NETWORK_SECRET"]=key;
             var stop=PathOf("stop."+rpc);

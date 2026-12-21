@@ -12,6 +12,11 @@ static class Tests {
     public static void Run(){
         Network.Check();
         var report=new List<string>();
+        Check(!Network.GameOptions(false).Contains("broadcast")&&Network.GameOptions(true).Contains("--enable-udp-broadcast-relay true")&&Network.GameOptions(false).Contains("--listeners udp://0.0.0.0:0"),"broadcast opt in");
+        Check(AudioPort.Meter(-90)==0&&AudioPort.Meter(-30)==50&&AudioPort.Meter(2)==100,"meter");
+        var ports=new[]{new AudioPort{Id="a",Input=true,Default=true},new AudioPort{Id="b",Default=true}};
+        Check(AudioPort.Resolve(ports,false,"")==ports[1]&&AudioPort.Resolve(ports,true,"b")==null&&AudioPort.Resolve(ports,true,"")==ports[0],"direction and default");
+        report.Add("Game settings, meter, default and explicit audio endpoints passed");
         var custom=Bindings.Parse("5,6,86,321,581,116");
         Check(custom.Keys[0]==5&&custom.PushToTalk&&Bindings.Parse(custom.ToString()).Keys.SequenceEqual(custom.Keys),"binding roundtrip");
         Check(!Bindings.Valid(new[]{66,66,0,0,0,0})&&Bindings.Parse("broken").Keys.SequenceEqual(Bindings.Defaults),"binding validation");
@@ -42,6 +47,8 @@ static class Tests {
         Check(l.Apply(loud,true)<=1.001,"shout");
         for(int i=0;i<100;i++)l.Apply(zero,true);
         Check(l.Gain<=0.01,"silence");report.Add("Steady soft tone "+boost.ToString("F2")+" dB, shout and silence boost released");
+        for(int i=0;i<300;i++)l.Apply(loud,true);
+        Check(l.Gain< -4&&l.Apply(loud,false)==1&&l.Gain==0,"cut and bypass");
         var opus=new OpusEncoder(48000,1,OpusApplication.OPUS_APPLICATION_VOIP);
         var compressed=new byte[400];var groups=new List<Group>();
         try{
@@ -54,11 +61,20 @@ static class Tests {
             foreach(var g in groups)g.Pulse();
             Thread.Sleep(300);
             foreach(var g in groups)lock(g.Sync)Check(g.Peers.Values.All(p=>p.Room==1),"12 peers");
+            var receiver=groups[0].Peers["127.0.0.2"];
+            receiver.RouteAt=Group.Now;receiver.Relay=true;
+            Check(groups[0].VoiceBitrate()==16000,"relay rate");
+            receiver.Deaf=true;
+            Check(groups[0].VoiceBitrate()==24000,"inactive relay");
+            receiver.Deaf=false;receiver.Relay=false;
+            Check(groups[0].VoiceBitrate()==24000,"direct rate");
+            report.Add("Active relay 16 kb/s, inactive relay and direct 24 kb/s passed");
             int n=opus.Encode(voice,0,960,compressed,0,400);
             groups[0].Speak(compressed,n);Thread.Sleep(60);
             Check(groups[1].Peers["127.0.0.1"].Received==0,"muted");
             foreach(var g in groups)g.Muted=false;
             for(int i=0;i<5;i++){
+                opus.Bitrate=i<3?16000:24000;
                 n=opus.Encode(voice,0,960,compressed,0,400);
                 foreach(var g in groups)g.Speak(compressed,n);
                 Thread.Sleep(25);
@@ -70,6 +86,8 @@ static class Tests {
                 decoded+=g.Peers.Values.Count(p=>p.Decoded>0);
             }
             Check(decoded==132&&peak>0&&peak<=23191,"decoded="+decoded+" peak="+peak);
+            groups[0].OutputVolume=0;groups[0].Mix(zero);
+            Check(zero.All(x=>x==0),"master volume zero");
             report.Add("12 loopback nodes, "+decoded+" decoded directions, peak "+peak);
             groups[11].Join(2);Thread.Sleep(200);
             var statusPeer=groups[0].Peers["127.0.0.12"];

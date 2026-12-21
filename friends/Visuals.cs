@@ -32,7 +32,10 @@ partial class Desktop {
         ["shield"]="M12 2L21 6V11Q20 18 12 22Q4 18 3 11V6Z M8 12L11 15L16 9",
         ["relay"]="M3 8H20L16 4 M21 16H4L8 20",
         ["unknown"]="M6 8Q6 3 12 3Q18 3 18 8Q18 11 14 13L12 14V16 M12 20V21",
-        ["arrow"]="M3 12H21 M14 5L21 12L14 19"
+        ["arrow"]="M3 12H21 M14 5L21 12L14 19",
+        ["up"]="M5 15L12 8L19 15",
+        ["close"]="M5 5L19 19 M19 5L5 19",
+        ["check"]="M4 12L10 18L21 6"
     };
     static readonly Dictionary<string,Geometry> paths=new Dictionary<string,Geometry>();
     internal static FrameworkElement Glyph(string name,string hue,int size=19){
@@ -92,7 +95,7 @@ partial class Desktop {
     }
     sealed class FriendLine {
         public Border Border,Avatar;
-        public TextBlock Nick,Channel,PathName,Metric,Gain;
+        public TextBlock Nick,Channel,PathName,Metric,Gain,Auto;
         public ContentControl Status,Speaker;
         public Border[] Bars;
         public Slider Volume;
@@ -112,9 +115,9 @@ partial class Desktop {
         button.Content=new Border{Child=panel,BorderBrush=selected?Color(ink):Brushes.Transparent,BorderThickness=new Thickness(0,0,0,2),Padding=new Thickness(0,8,0,7)};
         AutomationProperties.SetName(button,title+" "+count+" 人"+(selected?"，当前名单":""));
     }
-    static Grid RowGrid(){
+    static Grid RowGrid(bool room){
         var line=new Grid{Margin=new Thickness(4,0,3,0)};
-        foreach(int w in new[]{0,54,207,126})line.ColumnDefinitions.Add(new ColumnDefinition{Width=w==0?new GridLength(1,GridUnitType.Star):new GridLength(w)});
+        foreach(int w in new[]{0,44,180,room?68:0,126})line.ColumnDefinitions.Add(new ColumnDefinition{Width=line.ColumnDefinitions.Count==0?new GridLength(1,GridUnitType.Star):new GridLength(w)});
         return line;
     }
     void RowSize(){
@@ -139,15 +142,15 @@ partial class Desktop {
         Place(line,r.Status,1);
     }
     FriendLine AddSelf(string name){
-        var r=new FriendLine();var grid=RowGrid();
+        var r=new FriendLine();var grid=RowGrid(true);
         Person(r,grid,name,true);
         Place(grid,Label("本机",muted,12),2);
-        r.Channel=Label("",muted,12);Place(grid,r.Channel,3);
+        r.Channel=Label("",muted,12);Place(grid,r.Channel,4);
         Insert(r,grid);return r;
     }
     FriendLine AddRow(Peer p,bool inRoom){
         var r=new FriendLine();
-        var line=RowGrid();
+        var line=RowGrid(inRoom);
         Person(r,line,p.Name,false);
         var conn=Horizontal();
         var path=Horizontal();path.Height=14;
@@ -162,11 +165,14 @@ partial class Desktop {
         Insert(r,line);
         if(!inRoom){
             r.Channel=Label("",muted,12);
-            Place(line,r.Channel,3);return r;
+            Place(line,r.Channel,4);return r;
         }
+        r.Auto=Label("",muted,12);r.Auto.FontWeight=FontWeights.SemiBold;
+        r.Auto.ToolTip="实际自动增益（dB），正值提升轻声，负值压低大声。横线表示没有可听语音。";
+        Place(line,r.Auto,3);
         var audio=Horizontal();
         r.Speaker=new ContentControl{VerticalAlignment=VerticalAlignment.Center,Cursor=System.Windows.Input.Cursors.Hand};
-        r.Volume=new Slider{Minimum=0,Maximum=2,Width=66,Value=p.Volume,Margin=new Thickness(5,0,5,0),SmallChange=.05,LargeChange=.1};
+        r.Volume=new Slider{Minimum=0,Maximum=2,Width=66,Value=p.Volume,Foreground=Color("#465D3E"),Margin=new Thickness(5,0,5,0),SmallChange=.05,LargeChange=.1};
         r.Gain=Label("",muted,11);r.Gain.Width=34;r.Gain.TextAlignment=TextAlignment.Right;
         AutomationProperties.SetName(r.Volume,p.Name+" 的收听音量");
         Action gain=()=>{
@@ -177,7 +183,7 @@ partial class Desktop {
         r.Speaker.MouseLeftButtonUp+=(s,e)=>{if(r.Volume.Value>0){previous=r.Volume.Value;r.Volume.Value=0;}else r.Volume.Value=previous;};
         r.Volume.ValueChanged+=(s,e)=>{p.Volume=(float)r.Volume.Value;volume[p.Id??p.Name]=p.Volume;gain();};
         r.Volume.MouseDoubleClick+=(s,e)=>{r.Volume.Value=1;e.Handled=true;};gain();
-        audio.Children.Add(r.Speaker);audio.Children.Add(r.Volume);audio.Children.Add(r.Gain);Place(line,audio,3);
+        audio.Children.Add(r.Speaker);audio.Children.Add(r.Volume);audio.Children.Add(r.Gain);Place(line,audio,4);
         return r;
     }
     void Paint(FriendLine r,Peer p,int room,long now){
@@ -190,12 +196,19 @@ partial class Desktop {
         SetIcon(r.Status,glyph,alert?bad:speaking?green:p.Muted||p.Deaf?"#96604D":muted,voice,18);
         r.Avatar.Background=Color(speaking?"#BFDAA9":p.Room==2?"#D2DEDA":p.Room==3?"#E8DCCF":"#E9E4D2");
         r.Border.Background=Color(speaking?"#E6EEDB":"#00FFFFFF");
-        r.Nick.ToolTip=p.Name+"  ·  "+p.Endpoint.Address;
+        r.Nick.ToolTip=p.Name+"  ·  "+p.Endpoint.Address+"  ·  点击复制游戏地址";
+        if(r.Nick.Tag==null){
+            r.Nick.Tag=p.Id;r.Nick.Cursor=System.Windows.Input.Cursors.Hand;
+            r.Nick.MouseLeftButtonUp+=(s,e)=>{
+                try{Clipboard.SetText(p.Endpoint.Address.ToString());Notify("已复制 "+p.Name+" 的游戏地址，可粘贴到游戏的 IP 直连框。");}
+                catch{Notify("剪贴板忙，请重试。");}
+            };
+        }
         if(r.Channel!=null){
             r.Channel.Text=rooms[p.Room];r.Channel.Foreground=Color(p.Room==0?muted:ink);
         }
         r.Nick.Foreground=Color(alert?bad:speaking?green:ink);
-        if(alert)r.Nick.ToolTip=voice+" · "+p.Name;
+        if(alert)r.Nick.ToolTip=voice+" · "+r.Nick.ToolTip;
         int level=quality.StartsWith("良好")?4:quality.StartsWith("一般")?3:quality.StartsWith("较差")?1:0;
         string hue=level==4?green:level==3?"#956714":level==1||quality=="无回包"?bad:muted;
         for(int j=0;j<4;j++)r.Bars[j].Background=Color(j<level?hue:"#CCCBBE");

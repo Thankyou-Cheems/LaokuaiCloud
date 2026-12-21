@@ -17,8 +17,8 @@
   <Grid Height="24" Background="Transparent">
    <Border Height="3" Background="#B9AE91"/>
    <Track x:Name="PART_Track">
-    <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Height="3" Background="#586E47"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
-    <Track.Thumb><Thumb Width="12" Height="12"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border CornerRadius="6" Background="#2F362F" Cursor="Hand"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+    <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Height="3" Background="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Slider}}"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+    <Track.Thumb><Thumb Width="12" Height="12"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border CornerRadius="6" Background="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Slider}}" Cursor="Hand"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
     <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
    </Track>
   </Grid>
@@ -60,36 +60,38 @@
     <Path Fill="#FFCC03" Data="M0,0H48V37L37,48H0Z"/>
     <Path Stroke="#232921" StrokeThickness="3.6" Data="M10,20V28 M17,13V35 M24,8V40 M31,16V32 M38,21V27"/>
    </Canvas></Viewbox>
-   <StackPanel Margin="13,-2,0,0"><TextBlock Text="唠蒯" FontSize="26" FontWeight="Bold" Foreground="#FFFDF4"/><TextBlock Text="LAOKUAI    /    04" FontFamily="Bahnschrift" FontSize="11" Foreground="#E0C799"/></StackPanel>
+   <StackPanel Margin="13,-2,0,0"><TextBlock Text="唠蒯" FontSize="26" FontWeight="Bold" Foreground="#FFFDF4"/><TextBlock Text="LAOKUAI    /    05" FontFamily="Bahnschrift" FontSize="11" Foreground="#E0C799"/></StackPanel>
   </StackPanel>
   <Grid Grid.Row="1">
-   <StackPanel x:Name="Setup" VerticalAlignment="Center" Margin="0,0,0,14">
+   <StackPanel x:Name="Setup" VerticalAlignment="Center" Margin="0,0,0,46">
     <TextBlock Text="加入好友群" FontWeight="Bold" Foreground="#F5F5EB" FontSize="21"/>
-    <TextBlock Text="昵称" Foreground="#D7D9CC" Margin="0,21,0,7"/>
+    <TextBlock Text="昵称" Foreground="#D7D9CC" Margin="0,10,0,4"/>
     <TextBox x:Name="Nick" MaxLength="16" Padding="10,9" Background="#FAFAF4" BorderThickness="0"/>
-    <TextBlock Text="群密码" Foreground="#D7D9CC" Margin="0,14,0,7"/>
+    <TextBlock Text="群密码" Foreground="#D7D9CC" Margin="0,8,0,4"/>
     <PasswordBox x:Name="Pass" MaxLength="64" Padding="10,9" Background="#FAFAF4" BorderThickness="0"/>
-    <CheckBox x:Name="Remember" Style="{StaticResource Toggle}" Content="记住本机并自动联机" IsChecked="True" FontSize="13" Margin="0,4"/>
+    <CheckBox x:Name="Remember" Style="{StaticResource Toggle}" Content="记住本机并自动联机" IsChecked="True" FontSize="13"/>
     <Button x:Name="Join" IsDefault="True" Background="#FFCC03" Height="43" Content="连接游戏网络"/>
-    <TextBlock Text="授权后会创建并放行虚拟网卡。请只在私人电脑上加入可信群。" Foreground="#BCC3B5" FontSize="12" TextWrapping="Wrap" LineHeight="19" Margin="0,12,0,0"/>
+    <TextBlock Text="授权后会创建并放行虚拟网卡。请只在私人电脑上加入可信群。" Foreground="#BCC3B5" FontSize="12" TextWrapping="Wrap" LineHeight="18" Margin="0,8,0,0"/>
    </StackPanel>
    <StackPanel x:Name="Online" Visibility="Collapsed">
-    <Border BorderBrush="#475044" BorderThickness="0,1,0,1" Padding="0,18">
+    <Border BorderBrush="#475044" BorderThickness="0,1,0,1" Padding="0,10">
      <StackPanel>
       <DockPanel><Button x:Name="Disconnect" DockPanel.Dock="Right" Foreground="#E0C799" Background="#3C4539" Padding="8" ToolTip="断开游戏网络并忘记群密码"/>
       <TextBlock x:Name="Me" FontSize="20" FontWeight="Bold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="#F5F5EB"/></DockPanel>
       <Button x:Name="Copy" Background="Transparent" Foreground="#E0C799" Padding="0,4" HorizontalAlignment="Left" Margin="0,6,0,0" ToolTip="复制游戏地址"/>
      </StackPanel>
     </Border>
-    <TextBlock Text="语音频道" FontSize="13" FontWeight="SemiBold" Foreground="#B9C0B3" Margin="1,25,0,12"/>
+    <TextBlock Text="语音频道" FontSize="13" FontWeight="SemiBold" Foreground="#B9C0B3" Margin="1,12,0,9"/>
     <Button x:Name="R1" Style="{StaticResource Side}"/>
     <Button x:Name="R2" Style="{StaticResource Side}"/>
     <Button x:Name="R3" Style="{StaticResource Side}"/>
    </StackPanel>
   </Grid>
-  <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="#475044" Padding="0,10,0,0">
+  <Button x:Name="Lan" Grid.Row="1" VerticalAlignment="Bottom" Background="#394138" Padding="6,6" Margin="0,0,0,9" Height="35"/>
+  <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="#475044" Padding="0,5,0,0">
    <StackPanel>
-    <CheckBox x:Name="Balance" Style="{StaticResource Toggle}" IsChecked="True" ToolTip="根据每位好友的说话响度调整音量"/>
+    <CheckBox x:Name="Balance" Style="{StaticResource Toggle}" IsChecked="True" ToolTip="按人调整你听到的响度，不改变麦克风或好友的手动音量"/>
+    <TextBlock x:Name="BalanceState" FontSize="11" Margin="26,-3,0,2" Foreground="#E0C799"/>
     <CheckBox x:Name="Protect" Style="{StaticResource Toggle}" IsChecked="True"/>
    </StackPanel>
   </Border>
@@ -113,8 +115,8 @@
   </DockPanel>
  </Border>
  <Grid x:Name="Columns" Grid.Row="2" Margin="4,8,3,0" Visibility="Collapsed">
-  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="54"/><ColumnDefinition Width="207"/><ColumnDefinition Width="126"/></Grid.ColumnDefinitions>
-  <TextBlock x:Name="Who" Text="好友" Style="{StaticResource Small}"/><TextBlock Grid.Column="1" Text="语音" Style="{StaticResource Small}"/><TextBlock Grid.Column="2" Text="连接质量" Style="{StaticResource Small}"/><TextBlock Grid.Column="3" x:Name="LastCol" Text="所在频道" Style="{StaticResource Small}"/>
+  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="44"/><ColumnDefinition Width="180"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="126"/></Grid.ColumnDefinitions>
+  <TextBlock x:Name="Who" Text="好友" Style="{StaticResource Small}"/><TextBlock Grid.Column="1" Text="语音" Style="{StaticResource Small}"/><TextBlock Grid.Column="2" Text="连接质量" Style="{StaticResource Small}"/><TextBlock Grid.Column="3" x:Name="AutoCol" Width="68" Text="均衡 dB" Style="{StaticResource Small}" ToolTip="每位好友的实时自动增益，不包含手动音量"/><TextBlock Grid.Column="4" x:Name="LastCol" Text="所在频道" Style="{StaticResource Small}"/>
  </Grid>
  <ScrollViewer x:Name="Roster" Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,1,0,6" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="List"/></ScrollViewer>
  <StackPanel x:Name="Empty" Grid.Row="2" Grid.RowSpan="2" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,15">
@@ -132,12 +134,27 @@
 <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#20271F" Padding="21,0">
  <DockPanel VerticalAlignment="Center">
   <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-   <Button x:Name="Mic" Height="43" MinWidth="124" Background="#FFCC03" IsEnabled="False"/>
-   <Button x:Name="Deaf" Background="#394138" Height="43" Margin="9,0" Foreground="#F5F5EB" IsEnabled="False"/>
+    <Button x:Name="Mic" Height="43" MinWidth="108" Padding="9,8" Background="#FFCC03" IsEnabled="False"/>
+    <Button x:Name="Input" Height="43" Width="32" Margin="2,0,9,0" Padding="0" Background="#FFCC03" ToolTip="选择麦克风"/>
+    <Button x:Name="Deaf" Background="#394138" Height="43" MinWidth="104" Padding="9,8" Foreground="#F5F5EB" IsEnabled="False"/>
+    <Button x:Name="Output" Height="43" Width="32" Margin="2,0,9,0" Padding="0" Background="#394138" ToolTip="选择收听设备和总音量"/>
    <Button x:Name="Leave" Background="#513B30" Height="43" Foreground="#FFCBAD" IsEnabled="False"/>
   </StackPanel>
   <ContentControl x:Name="SelfIcon" VerticalAlignment="Center" Margin="0,0,13,0"/>
-  <StackPanel VerticalAlignment="Center"><TextBlock x:Name="Voice" Foreground="#F5F5EB" FontWeight="Bold" FontSize="15" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="Hint" FontSize="12" Foreground="#BFBEAD" TextWrapping="Wrap" Margin="0,4,10,0"/></StackPanel>
+  <StackPanel VerticalAlignment="Center"><DockPanel><Border x:Name="InputRail" Visibility="Collapsed" DockPanel.Dock="Right" Background="#515B4D" Height="5" Width="56" Margin="6,0,14,0"><Border x:Name="Meter" Background="#FFCC03" HorizontalAlignment="Left" Width="0"/></Border><TextBlock x:Name="Voice" Foreground="#F5F5EB" FontWeight="Bold" FontSize="15" TextTrimming="CharacterEllipsis"/></DockPanel><TextBlock x:Name="Hint" FontSize="12" Foreground="#BFBEAD" TextWrapping="Wrap" Margin="0,4,10,0"/></StackPanel>
  </DockPanel>
 </Border>
+<Grid x:Name="Overlay" Grid.ColumnSpan="2" Visibility="Collapsed" Background="#130E180C">
+ <Border x:Name="Flyout" Width="348" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,135,9" Padding="16,12,16,14" Background="#293128" CornerRadius="6" BorderThickness="1" BorderBrush="#5B6554">
+  <Border.Effect><DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.32"/></Border.Effect>
+  <StackPanel>
+   <DockPanel><Button x:Name="ClosePane" Background="#394138" DockPanel.Dock="Right" ToolTip="关闭" Padding="6,5"/><ContentControl x:Name="PaneTitle" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/></DockPanel>
+   <ScrollViewer Margin="0,10,0,0" MaxHeight="240" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Choices"/></ScrollViewer>
+   <StackPanel x:Name="Master" Margin="0,10,0,0"><DockPanel><TextBlock Text="收听音量" Foreground="#F5F5EB" FontSize="13"/><TextBlock x:Name="Percent" HorizontalAlignment="Right" Foreground="#FFCC03"/></DockPanel><Slider x:Name="OutputVolume" Foreground="#FFCC03" Minimum="0" Maximum="150" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" ToolTip="仅调整唠蒯，双击恢复 100%"/></StackPanel>
+   <TextBlock x:Name="PaneHint" Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap" LineHeight="19" Foreground="#D6DBCA"/>
+   <Button x:Name="DeviceCheck" Margin="0,10,0,0" Height="32" Padding="0" Background="#E0C799" FontSize="13"/>
+   <Border x:Name="TestRail" Visibility="Collapsed" Background="#687060" Margin="0,10,0,0" Height="6"><Border x:Name="TestLevel" Width="0" HorizontalAlignment="Left" Background="#FFCC03"/></Border>
+  </StackPanel>
+ </Border>
+</Grid>
 </Grid></Window>

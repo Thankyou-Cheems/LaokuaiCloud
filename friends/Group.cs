@@ -136,6 +136,14 @@ sealed class Group:IDisposable {
             }
         }
     }
+    public int VoiceBitrate(){
+        lock(Sync){
+            long now=Now;
+            foreach(var peer in Peers.Values)
+                if(peer.Room==Room&&!peer.Deaf&&now-peer.Seen<=4400&&peer.RouteName(now)=="中继")return 16000;
+            return 24000;
+        }
+    }
     public void Speak(byte[] audio,int count){
         lock(Sync){
             if(Deaf||Muted||Room==0||closed)return;
@@ -170,16 +178,17 @@ sealed class Group:IDisposable {
             catch(ObjectDisposedException){return;}
         }
     }
+    public volatile float OutputVolume=1;
     public void Mix(short[] samples){
         Array.Clear(mix,0,mix.Length);
         lock(Sync){
             foreach(var p in Peers.Values)if(Room>0&&p.Room==Room)p.Mix(mix,Leveling,Now);
         }
-        float peak=1;
-        foreach(var sample in mix)peak=Math.Max(peak,Math.Abs(sample));
+        float peak=1,volume=OutputVolume;
+        foreach(var sample in mix)peak=Math.Max(peak,Math.Abs(sample)*volume);
         float goal=Math.Min(1,23190f/peak);
         mixGain=goal<mixGain?goal:mixGain+(goal-mixGain)*.16f;
-        for(int i=0;i<960;i++)samples[i]=(short)(mix[i]*mixGain);
+        for(int i=0;i<960;i++)samples[i]=(short)(mix[i]*volume*mixGain);
     }
     public void Dispose(){
         if(closed)return;

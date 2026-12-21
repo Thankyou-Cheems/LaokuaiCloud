@@ -30,7 +30,9 @@ partial class Desktop {
     readonly DispatcherTimer hotkeys=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(25)};
     bool editing,wasMic,wasDeaf;
     void ToggleMic(){
+        if(checkIn!=null){Notify("请先结束麦克风测试。");return;}
         if(group==null||group.Room==0||group.Deaf)return;
+        if(group.Muted&&ports!=null&&(microphone==null||speaker==null)){Notify("请点下方箭头选择可用的麦克风和收听设备。");return;}
         group.Muted=!group.Muted;group.Pulse();Render();
     }
     void ToggleDeaf(){
@@ -86,7 +88,7 @@ partial class Desktop {
         B("Leave").Click+=(s,e)=>Room(0);
         B("Disconnect").Click+=(s,e)=>Disconnect(true);
         B("Trace").Click+=(s,e)=>{
-            try{Clipboard.SetText("唠蒯 04 / EasyTier 2.7.1 / 直连指标为节点时延和丢包率"+Environment.NewLine+string.Join(Environment.NewLine,trace));Notify("已复制近期诊断，不含昵称、地址或密码。");}
+            try{Clipboard.SetText("唠蒯 05 / EasyTier 2.7.1 / 直连指标为节点时延和丢包率"+Environment.NewLine+string.Join(Environment.NewLine,trace));Notify("已复制近期诊断，不含昵称、地址或密码。");}
             catch{Notify("剪贴板忙，请稍后再试。");}
         };
         B("Copy").Click+=(s,e)=>{if(local!=null)try{Clipboard.SetText(local);Notify("游戏地址已复制");}catch{Notify("请稍后重试复制");}};
@@ -110,11 +112,11 @@ partial class Desktop {
         scroll.SizeChanged+=(s,e)=>RowSize();
         B("AllTab").Click+=(s,e)=>SelectRoster(false);
         B("RoomTab").Click+=(s,e)=>SelectRoster(true);
-        StaticControls();UpdateKeys();Render();hotkeys.Tick+=(s,e)=>CheckKeys();
+        StaticControls();InitQuickPanel();UpdateKeys();Render();hotkeys.Tick+=(s,e)=>CheckKeys();
         for(int i=1;i<=3;i++){int r=i;B("R"+i).Click+=(s,e)=>Room(r);}
         clock.Tick+=(s,e)=>Tick();
         view.StateChanged+=(s,e)=>{if(view.WindowState==WindowState.Minimized&&tray!=null)view.Hide();};
-        view.Closed+=(s,e)=>{quitting=true;clock.Stop();hotkeys.Stop();Disconnect(false);tray?.Dispose();};
+        view.Closed+=(s,e)=>{quitting=true;ClosePane();clock.Stop();hotkeys.Stop();Disconnect(false);tray?.Dispose();};
     }
     public void Run(){
         var app=new Application();
@@ -126,7 +128,8 @@ partial class Desktop {
         view.Loaded+=(s,e)=>{clock.Start();hotkeys.Start();if(Network.Load("auto")=="yes"&&Network.Valid(Network.Load("group")))Connect();};
         app.Run(view);
     }
-    public void Screenshot(string file,bool online,bool crowded=false,bool roomTab=false,bool small=false){
+    public void Screenshot(string file,bool online,bool crowded=false,bool roomTab=false,bool small=false,string panelName=""){
+        Master.Value=100;C("Balance").IsChecked=C("Protect").IsChecked=true;
         if(online){
             Get<StackPanel>("Setup").Visibility=Visibility.Collapsed;Get<StackPanel>("Online").Visibility=Visibility.Visible;
             T("Me").Text="青竹";T("State").Text="游戏网络已连接";T("Detail").Text="模拟数据";
@@ -141,6 +144,15 @@ partial class Desktop {
                     long t=now-20000+j*1000;
                     p.Link.Begin(j,t);if(i!=1||j!=7)p.Link.Ack(j,t+delay);
                 }
+                if(roomTab&&(i==0||i==2)){
+                    var encoder=new Concentus.Structs.OpusEncoder(48000,1,Concentus.Enums.OpusApplication.OPUS_APPLICATION_VOIP);
+                    var raw=Enumerable.Range(0,960).Select(j=>(short)((i==0?800:13000)*Math.Sin(j*Math.PI/80))).ToArray();
+                    var buf=new byte[400];var bus=new float[960];
+                    for(int j=0;j<94;j++){
+                        int size=encoder.Encode(raw,0,960,buf,0,400);
+                        p.Push(j,buf.Take(size).ToArray(),now);p.Mix(bus,true,now);
+                    }
+                }
                 people.Add(p);
             }
             showRoom=roomTab;
@@ -153,11 +165,24 @@ partial class Desktop {
             B("R1").IsEnabled=B("R2").IsEnabled=B("R3").IsEnabled=B("Copy").IsEnabled=true;
             B("Mic").IsEnabled=B("Leave").IsEnabled=B("Deaf").IsEnabled=true;
         }else{Get<TextBox>("Nick").Text="";Get<PasswordBox>("Pass").Password="";}
-        if(!online)new Bindings(Bindings.Defaults).Edit(view,true);
+        if(!online&&!small)new Bindings(Bindings.Defaults).Edit(view,true);
+        if(panelName!=""){
+            inputId="";outputId="usb";
+            ApplyPorts(new[]{
+                new AudioPort{Id="usb",Name="耳机  ·  USB Headset"},
+                new AudioPort{Id="main",Name="扬声器  ·  Realtek Audio",Default=true,Number=1},
+                new AudioPort{Id="mic",Name="麦克风  ·  USB Headset",Input=true,Default=true},
+                new AudioPort{Id="mic2",Name="麦克风阵列  ·  Realtek Audio",Input=true,Number=1}
+            });
+            pane=panelName;DrawPanel();
+        }
         var grid=(Grid)view.Content;
         int width=small?894:972,height=small?612:668;
         grid.Measure(new Size(width,height));grid.Arrange(new Rect(0,0,width,height));grid.UpdateLayout();
         RowSize();grid.UpdateLayout();
+        var side=online?(FrameworkElement)B("R3"):Get<StackPanel>("Setup");
+        if(side.TranslatePoint(new Point(0,side.ActualHeight),grid).Y>B("Lan").TranslatePoint(new Point(),grid).Y)
+            throw new Exception("Sidebar overlap "+file);
         var panelRows=Get<StackPanel>("List");
         var viewport=Get<ScrollViewer>("Roster");
         if(crowded&&(panelRows.Children.Count!=12||panelRows.ActualHeight>viewport.ActualHeight+.1||viewport.ScrollableHeight>.1))
@@ -199,8 +224,8 @@ partial class Desktop {
             if(!await Runtime.Ensure(view,info=>Notify(info,120))||quitting){Notify("联机准备已取消");return;}
             Network.Check();
             Network.Save("nick",nick);Network.Save("group",key);Network.Save("auto","no");
-            rpc=Network.ChoosePort();helper=Network.Launch(rpc);
-            started=Group.Now;nextPoll=0;hub=false;Sample("开始联机");
+            rpc=Network.ChoosePort();helper=Network.Launch(rpc,discovery);
+            started=Group.Now;nextPoll=0;hub=false;Sample(discovery?"开始联机，已请求转发本机广播":"开始联机，标准模式");
             Get<StackPanel>("Setup").Visibility=Visibility.Collapsed;Get<StackPanel>("Online").Visibility=Visibility.Visible;
             T("Me").Text=nick;T("State").Text="正在创建游戏网络";T("Detail").Text="等待本机网卡和群节点";
             Notify("正在连接好友群…",3);
@@ -239,7 +264,7 @@ partial class Desktop {
                 T("State").Text="等待游戏网卡";Sample("等待网卡");return;
             }
             if(local!=own.ipv4){
-                Drop();group=new Group(own.ipv4,nick){Keys=keys};local=own.ipv4;
+                Drop();group=new Group(own.ipv4,nick){Keys=keys,OutputVolume=(float)(Master.Value/100)};local=own.ipv4;
                 CaptionButton(B("Copy"),"copy",local,pale);nextPulse=0;
             }
             group.Update(routes);
@@ -257,6 +282,8 @@ partial class Desktop {
         }finally{busy=false;}
     }
     void Tick(){
+        TickCheck();
+        if(Group.Now>=scanAt&&(pane=="Input"||pane=="Output"||group!=null&&group.Room>0&&!group.Deaf))ScanDevices();
         if(helper!=null&&helper.HasExited){Notify("联机进程已退出，请检查网卡权限或程序完整性。",12);Disconnect(false);return;}
         var now=Group.Now;
         if(helper!=null&&now>=nextPoll){nextPoll=now+1800;Poll();}
@@ -271,12 +298,12 @@ partial class Desktop {
                 if(sound.Failed){retry=now+6500;Notify("音频设备中断，稍后重试。游戏网络保持连接。",7);}
                 sound.Dispose();sound=null;group.Muted=true;
             }
-            if(active&&sound==null&&now>=retry){
-                try{sound=new Sound(group);sound.Start();}
-                catch{sound?.Dispose();sound=null;retry=now+6500;Notify("无法打开默认播放设备，请检查扬声器设置。",7);}
+            if(active&&sound==null&&speaker!=null&&now>=retry){
+                try{sound=new Sound(group,speaker,microphone);sound.Start();}
+                catch{sound?.Dispose();sound=null;group.Muted=true;retry=now+6500;Notify("无法打开收听设备，请点耳机旁的箭头切换。",7);}
             }
             if(sound!=null&&!sound.UpdateMicrophone()){
-                group.Muted=true;group.Pulse();Notify("麦克风不可用，仍可收听。请检查系统授权和默认输入设备。",9);
+                group.Muted=true;group.Pulse();Notify("麦克风不可用，仍可收听。请检查系统授权或切换输入设备。",9);
             }
         }
         Render();
@@ -313,6 +340,7 @@ partial class Desktop {
             selfRow.Border.Background=Color(myIcon=="talk"?"#E6EEDB":"#EFEEE1");
         }
         foreach(var p in visible)Paint(rows[p.Id],p,deaf?-1:room,now);
+        BalanceDisplay(people,room,deaf,now);
         bool empty=people.Length==0&&!showRoom;
         Get<Grid>("Columns").Visibility=empty?Visibility.Collapsed:Visibility.Visible;
         Get<StackPanel>("Empty").Visibility=empty?Visibility.Visible:Visibility.Collapsed;
@@ -349,6 +377,10 @@ partial class Desktop {
         for(int i=1;i<=3;i++)B("R"+i).IsEnabled=group!=null;
         T("Wait").Text=group==null?"连接后，这里会显示在线好友":"暂未收到好友的在线信号";
         T("Voice").Text=room==0?"尚未加入语音房":rooms[room]+"  ·  "+(group.Deaf?"已关闭收听和麦克风":sound==null?"等待同房成员或设备":group.Muted?"麦克风已静音":sound.Suppressed?"游戏通话中，唠蒯已暂停发话":sound.Speaking?"正在发话":keys.PushToTalk?"按住 "+Bindings.Label(keys.Keys[5])+" 说话":"麦克风已开启");
+        if(room>0&&!group.Deaf&&ports!=null&&speaker==null)T("Voice").Text="收听设备不可用，请点耳机旁的箭头";
+        bool meter=sound!=null&&!group.Muted&&!group.Deaf;
+        Get<Border>("InputRail").Visibility=meter?Visibility.Visible:Visibility.Collapsed;
+        Get<Border>("Meter").Width=meter?sound.Meter*.56:0;
         ConfigureBar(room,group?.Muted!=false,group?.Deaf==true,sound?.Speaking==true,sound?.Suppressed==true,group!=null&&hub);
         if(Group.Now>=mark)T("Hint").Text=group!=null&&!hub&&(Group.Now-started)>18000?"群节点未响应，请核对密码和网络。已有直连仍可继续使用。":room==0?"退出语音房不会断开游戏网络。":"换房时会自动静音，个人音量只影响你的收听。";
     }
@@ -373,6 +405,21 @@ partial class Desktop {
             if(group.Muted||Math.Abs(rows["1"].Volume.Value-.65)>.001)throw new Exception("Volume or microphone reset");
             click("AllTab");click("R1");
             if(!showRoom||group.Muted)throw new Exception("Reopening current channel");
+            inputId="mic";outputId="";
+            var first=new AudioPort{Input=true,Name="USB",Id="mic",Number=1};
+            var next=new AudioPort{Input=true,Name="USB",Id="mic",Number=2};
+            var playback=new AudioPort{Name="Speaker",Id="out",Default=true};
+            ApplyPorts(new[]{first,playback});ApplyPorts(new[]{next,playback});
+            Master.Value=73;
+            if(microphone!=next||speaker!=playback||group.Muted||group.Room!=1||Math.Abs(group.OutputVolume-.73)>.001)throw new Exception("Device remap");
+            ApplyPorts(new[]{playback,new AudioPort{Name="USB",Input=true,Id="other",Default=true}});
+            if(!group.Muted||microphone!=null||speaker!=playback||group.Room!=1)throw new Exception("Disconnected microphone");
+            ApplyPorts(new[]{next,playback});
+            if(!group.Muted||microphone!=next)throw new Exception("Microphone reopened");
+            click("Mic");ApplyPorts(new[]{next});
+            if(!group.Muted||speaker!=null||group.Room!=1)throw new Exception("Disconnected output");
+            click("Lan");if(pane!="Lan")throw new Exception("Missing LAN options");click("ClosePane");
+            if(pane!=""||discovery)throw new Exception("Broadcast enabled without opt-in");
             click("R2");
             if(rows.Count!=8||!group.Muted||rows.ContainsKey("1"))throw new Exception("Stale room member");
             click("Leave");
@@ -388,9 +435,22 @@ partial class Desktop {
                     routes.Any(r=>!r.Local&&!r.Direct&&r.hostname=="LK-Probe-2"&&Network.Address(r.ipv4)&&!string.IsNullOrEmpty(r.id))?0:2;
             }
             if(args.Length==2&&args[0]=="--prepare"){Runtime.Install(args[1]);return 0;}
-            if(args.Length==3&&args[0]=="--lan")return Network.RunHelper(int.Parse(args[1]),int.Parse(args[2]));
+            if((args.Length==3||args.Length==4&&args[3]=="broadcast")&&args[0]=="--lan")return Network.RunHelper(int.Parse(args[1]),int.Parse(args[2]),args.Length==4);
+            if(args.Length==1&&args[0]=="--test-devices"){
+                var ports=AudioPort.Scan();
+                File.WriteAllText("devices-test.txt","Inputs "+ports.Count(p=>p.Input)+"/"+NAudio.Wave.WaveIn.DeviceCount+" outputs "+ports.Count(p=>!p.Input)+"/"+NAudio.Wave.WaveOut.DeviceCount+" defaults "+ports.Count(p=>p.Default));return 0;
+            }
             if(args.Length==1&&args[0]=="--test"){Tests.Run();new Desktop().ExerciseTabs();File.AppendAllText("test.txt","Roster controls, isolation, mute, volume, room switch and leave passed"+Environment.NewLine);return 0;}
-            if(args.Length==1&&args[0]=="--preview"){new Desktop().Screenshot("start.png",false);new Desktop().Screenshot("room.png",true,false,true);new Desktop().Screenshot("crowded.png",true,true);new Desktop().Screenshot("room12.png",true,true,true);new Desktop().Screenshot("narrow.png",true,true,true,true);return 0;}
+            if(args.Length==1&&args[0]=="--preview"){
+                new Desktop().Screenshot("start.png",false);
+                new Desktop().Screenshot("start-small.png",false,false,false,true);
+                new Desktop().Screenshot("room.png",true,false,true);
+                new Desktop().Screenshot("crowded.png",true,true);
+                new Desktop().Screenshot("room12.png",true,true,true);
+                new Desktop().Screenshot("narrow.png",true,true,true,true);
+                foreach(var panel in new[]{"Input","Output","Lan"})new Desktop().Screenshot(panel+".png",true,true,true,false,panel);
+                return 0;
+            }
             using(var mutex=new Mutex(true,@"Local\LaokuaiFriendsUI",out var first)){
                 if(first)new Desktop().Run();else MessageBox.Show("唠蒯已在运行，请双击托盘图标。");
             }

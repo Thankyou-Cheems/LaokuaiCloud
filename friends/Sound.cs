@@ -28,7 +28,7 @@ sealed class Level {
             learned+=Math.Max(-.09,Math.Min(target-learned>10&&noise< -55&&learned<8?.08:.03,target-learned));
         }else if(hold>0)hold--;
         double goal=enabled?Math.Min(learned,hold>0?Math.Max(0,Math.Min(-42-noise,-20-Db(peak))):0):0;
-        applied+=goal<applied?goal-applied:(goal-applied)*.28;
+        applied=enabled?applied+(goal<applied?goal-applied:(goal-applied)*.28):0;
         return (float)Math.Pow(10,applied/20);
     }
 }
@@ -79,14 +79,23 @@ sealed class Sound : IWaveProvider,IDisposable {
     int at=960;
     readonly short[] samples=new short[960];
     public WaveFormat WaveFormat {get;}=new WaveFormat(48000,16,1);
-    public Sound(Group group){this.group=group;}
+    AudioPort capture;
+    int bitrate=24000;
+    long nextRate;
+    public volatile int Meter;
+    public Sound(Group group,AudioPort playback,AudioPort microphone){
+        this.group=group;output.DeviceNumber=playback.CheckedNumber();capture=microphone;
+    }
+    public void ChangeInput(AudioPort port){
+        StopInput();capture=port;micFailed=false;
+    }
     public void Start(){
         encoder.Bitrate=24000;
         output.Init(this);output.PlaybackStopped+=(o,e)=>{if(!disposed)Failed=true;};
         output.Play();
     }
     void StopInput(){
-        var mic=input;input=null;Speaking=false;Suppressed=false;
+        var mic=input;input=null;Speaking=false;Suppressed=false;Meter=0;
         if(mic==null)return;
         mic.DataAvailable-=Send;
         try{mic.StopRecording();}catch{}
@@ -98,7 +107,8 @@ sealed class Sound : IWaveProvider,IDisposable {
         }
         if(input!=null)return true;
         try{
-            var mic=new WaveInEvent{WaveFormat=new WaveFormat(48000,16,1),BufferMilliseconds=20,NumberOfBuffers=4};
+            if(capture==null)return false;
+            var mic=new WaveInEvent{DeviceNumber=capture.CheckedNumber(),WaveFormat=new WaveFormat(48000,16,1),BufferMilliseconds=20,NumberOfBuffers=4};
             input=mic;hang=0;
             mic.RecordingStopped+=(o,e)=>{if(input==mic)micFailed=true;};
             mic.DataAvailable+=Send;mic.StartRecording();return true;
@@ -108,12 +118,19 @@ sealed class Sound : IWaveProvider,IDisposable {
         try{
             if(disposed||input!=sender)return;
             Suppressed=gate.Poll(group.Squad,Group.Now,group.Keys);
-            if(group.Muted||group.Deaf||group.Keys.PushToTalk&&!group.Keys.Pressed(5)||Suppressed||group.Room==0||e.BytesRecorded!=1920){Speaking=false;hang=0;return;}
+            if(group.Muted||group.Deaf||group.Keys.PushToTalk&&!group.Keys.Pressed(5)||Suppressed||group.Room==0||e.BytesRecorded!=1920){Speaking=false;hang=Meter=0;return;}
             Buffer.BlockCopy(e.Buffer,0,pcm,0,1920);
-            if(Level.Rms(pcm)>-47)hang=13;
+            double db=Level.Rms(pcm);
+            Meter=AudioPort.Meter(db);
+            if(db>-47)hang=13;
             Speaking=hang>0;
             if(!Speaking)return;
             hang--;
+            if(Group.Now>=nextRate){
+                nextRate=Group.Now+1000;
+                int rate=group.VoiceBitrate();
+                if(rate!=bitrate){encoder.Bitrate=rate;bitrate=rate;}
+            }
             int count=encoder.Encode(pcm,0,960,encoded,0,encoded.Length);
             if(!disposed&&input==sender&&!group.Muted&&(!group.Keys.PushToTalk||group.Keys.Pressed(5))&&!gate.Poll(group.Squad,Group.Now,group.Keys))group.Speak(encoded,count);
         }catch{micFailed=true;}
