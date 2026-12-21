@@ -13,6 +13,14 @@ static class Tests {
         Network.Check();
         var report=new List<string>();
         AudioChecks.Run(report);
+        if(GameNames.Domain("team-45")!="team-45.lk.home.arpa"||GameNames.Device("team-45")!="team-45"||
+            !GameNames.Valid(GameNames.Device(""))||new[]{"--option","test -p 0","-test","test-","www.example","localhost","中文","a",new string('a',25)}.Any(GameNames.Valid))
+            throw new Exception("DNS labels");
+        var expectedAddress=System.Net.IPAddress.Parse("10.203.217.45");
+        Check(GameNames.Options("lk-01",true).Contains("--accept-dns true --tld-dns-zone lk.home.arpa.")&&
+            GameNames.Options("lk-01",false).EndsWith("--accept-dns false")&&GameNames.Matches(new[]{expectedAddress},expectedAddress.ToString())&&
+            !GameNames.Matches(new[]{expectedAddress,System.Net.IPAddress.Loopback},expectedAddress.ToString())&&!GameNames.Matches(new[]{expectedAddress},"10.203.217.25"),"MagicDNS scope and fallback");
+        report.Add("Stable hostname, opt-in zone and ambiguous or stale DNS fallback passed");
         Check(!Network.GameOptions(false).Contains("broadcast")&&Network.GameOptions(true).Contains("--enable-udp-broadcast-relay true")&&Network.GameOptions(false).Contains("--listeners udp://0.0.0.0:0"),"broadcast opt in");
         Check(AudioPort.Meter(-90)==0&&AudioPort.Meter(-30)==50&&AudioPort.Meter(2)==100,"meter");
         var ports=new[]{new AudioPort{Id="a",Input=true,Default=true},new AudioPort{Id="b",Default=true}};

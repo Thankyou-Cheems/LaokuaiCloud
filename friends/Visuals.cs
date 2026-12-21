@@ -202,7 +202,7 @@ partial class Desktop {
     }
     void Paint(FriendLine r,Peer p,int room,long now){
         string voice=p.Voice(room,now),path=p.RouteName(now),quality=p.Link.Describe(now);
-        string id=voice+path+quality+p.Room;
+        string id=voice+path+quality+p.Room+"|"+p.Host;
         if(id==r.Last)return;r.Last=id;
         bool speaking=voice=="正在说话"||voice=="正在发话";
         bool alert=voice.Contains("未收到")||voice=="连接不稳";
@@ -210,9 +210,11 @@ partial class Desktop {
         SetIcon(r.Status,glyph,alert?bad:speaking?green:p.Muted||p.Deaf?"#96604D":muted,voice,18);
         r.Avatar.Background=Color(speaking?"#BFDAA9":p.Room==2?"#D2DEDA":p.Room==3?"#E8DCCF":"#E9E4D2");
         r.Border.Background=Color(speaking?"#E6EEDB":"#00FFFFFF");
-        r.Nick.ToolTip=p.Name+"  ·  "+p.Endpoint.Address+"  ·  点击复制游戏地址";
+        r.Nick.ToolTip=p.Name+"  ·  "+p.Endpoint.Address+"  ·  单击复制 IP"+
+            (p.Host==null?"":"\n"+GameNames.Domain(p.Host)+"  ·  右键核对并复制域名");
         if(r.Nick.Tag==null){
             r.Nick.Tag=p.Id;r.Nick.Cursor=System.Windows.Input.Cursors.Hand;
+            r.Nick.MouseRightButtonUp+=(s,e)=>CopyName(p);
             r.Nick.MouseLeftButtonUp+=(s,e)=>{
                 try{Clipboard.SetText(p.Endpoint.Address.ToString());Notify("已复制 "+p.Name+" 的游戏地址，可粘贴到游戏的 IP 直连框。");}
                 catch{Notify("剪贴板忙，请重试。");}

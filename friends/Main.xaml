@@ -61,7 +61,7 @@
     <Path Fill="#FFCC03" Data="M0,0H48V37L37,48H0Z"/>
     <Path Stroke="#232921" StrokeThickness="3.6" Data="M10,20V28 M17,13V35 M24,8V40 M31,16V32 M38,21V27"/>
    </Canvas></Viewbox>
-   <StackPanel Margin="13,-2,0,0"><TextBlock Text="唠蒯" FontSize="26" FontWeight="Bold" Foreground="#FFFDF4"/><TextBlock Text="LAOKUAI    /    06" FontFamily="Bahnschrift" FontSize="11" Foreground="#E0C799"/></StackPanel>
+   <StackPanel Margin="13,-2,0,0"><TextBlock Text="唠蒯" FontSize="26" FontWeight="Bold" Foreground="#FFFDF4"/><TextBlock Text="LAOKUAI    /    07" FontFamily="Bahnschrift" FontSize="11" Foreground="#E0C799"/></StackPanel>
   </StackPanel>
   <Grid Grid.Row="1">
    <StackPanel x:Name="Setup" VerticalAlignment="Center" Margin="0,0,0,46">
@@ -79,7 +79,7 @@
      <StackPanel>
       <DockPanel><Button x:Name="Disconnect" DockPanel.Dock="Right" Foreground="#E0C799" Background="#3C4539" Padding="8" ToolTip="断开游戏网络并忘记群密码"/>
       <TextBlock x:Name="Me" FontSize="20" FontWeight="Bold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="#F5F5EB"/></DockPanel>
-      <Button x:Name="Copy" Background="Transparent" Foreground="#E0C799" Padding="0,4" HorizontalAlignment="Left" Margin="0,6,0,0" ToolTip="复制游戏地址"/>
+      <Button x:Name="Copy" Background="Transparent" Foreground="#E0C799" Padding="0,4" HorizontalAlignment="Left" Margin="0,6,0,0" ToolTip="单击复制游戏 IP，右键复制 MagicDNS 域名"/>
      </StackPanel>
     </Border>
     <TextBlock Text="语音频道" FontSize="13" FontWeight="SemiBold" Foreground="#B9C0B3" Margin="1,12,0,9"/>
@@ -152,6 +152,14 @@
    <DockPanel><Button x:Name="ClosePane" Background="#394138" DockPanel.Dock="Right" ToolTip="关闭" Padding="6,5"/><ContentControl x:Name="PaneTitle" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/></DockPanel>
    <ScrollViewer Margin="0,10,0,0" x:Name="PortScroll" MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Choices"/></ScrollViewer>
    <StackPanel x:Name="Master" Margin="0,10,0,0"><DockPanel><TextBlock Text="收听音量" Foreground="#F5F5EB" FontSize="13"/><TextBlock x:Name="Percent" HorizontalAlignment="Right" Foreground="#FFCC03"/></DockPanel><Slider x:Name="OutputVolume" Foreground="#FFCC03" Minimum="0" Maximum="150" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" ToolTip="仅调整唠蒯，双击恢复 100%"/></StackPanel>
+   <StackPanel x:Name="NameSettings" Visibility="Collapsed">
+    <CheckBox x:Name="Magic" Content="启用 MagicDNS" Style="{StaticResource Toggle}"/>
+    <TextBlock Text="本机设备名" FontSize="13" Margin="0,10,0,6" Foreground="#D6DBCA"/>
+    <TextBox x:Name="DeviceName" MaxLength="24" CharacterCasing="Lower" ToolTip="设备名会显示给群友，建议使用游戏代号"/>
+    <TextBlock x:Name="SampleName" Foreground="#FFCC03" FontSize="13" Margin="0,6,0,14" TextWrapping="Wrap"/>
+    <Button x:Name="ApplyNames" Content="保存联机设置" Background="#FFCC03"/>
+    <Button x:Name="MyName" Margin="0,8,0,0" Content="核对并复制当前域名" Foreground="#F5F5EB" Background="#465244"/>
+   </StackPanel>
    <StackPanel x:Name="CaptureOptions" Margin="0,6,0,0">
     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
      <CheckBox x:Name="Noise" Content="麦克风降噪" Style="{StaticResource Toggle}" FontSize="13" Margin="0,0,10,0" ToolTip="降低风扇等持续背景噪声"/>

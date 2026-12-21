@@ -25,6 +25,6 @@ $fx="C:/Program Files (x86)/Reference Assemblies/Microsoft/Framework/.NETFramewo
 $refs=@('mscorlib','System','System.Core','System.IO.Compression','System.Drawing','System.Security','System.Xaml','System.Xml','WindowsBase','PresentationCore','PresentationFramework','System.Web.Extensions','System.Windows.Forms','Microsoft.CSharp','Facades/System.Runtime','Facades/System.Collections','Facades/System.IO','Facades/System.Diagnostics.Debug') | ForEach-Object {"/r:$fx/$_.dll"}
 $src=(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs').FullName
 & "$PSScriptRoot/app-icon.ps1" -File "$work/Laokuai.ico"
-& $compiler /nologo "/win32icon:$work/Laokuai.ico" /noconfig /nostdlib /target:winexe /platform:x64 /optimize+ /langversion:latest /codepage:65001 "/out:$dest/Laokuai.exe" @refs "/r:$dest/NAudio.dll" "/r:$dest/Concentus.dll" "/resource:$PSScriptRoot/Main.xaml,Main.xaml" @src
+& $compiler /nologo "/win32icon:$work/Laokuai.ico" /noconfig /nostdlib /target:winexe /platform:x64 /optimize+ /langversion:latest /codepage:65001 "/out:$dest/Laokuai.exe" @refs "/r:$dest/NAudio.dll" "/r:$dest/Concentus.dll" "/resource:$PSScriptRoot/Main.xaml,Main.xaml" "/resource:$work/Laokuai.ico,Laokuai.ico" @src
 if($LASTEXITCODE){throw 'Compilation failed'}
 Write-Output $dest

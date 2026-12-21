@@ -11,7 +11,7 @@ using Concentus.Structs;
 namespace Laokuai {
 sealed class Peer {
     public readonly IPEndPoint Endpoint;
-    public string Name,Id;
+    public string Name,Id,Host;
     public int Room;
     public bool Direct,Relay,Muted,Deaf,Talking,Protected;
     public readonly Quality Link=new Quality();
@@ -100,6 +100,7 @@ sealed class Group:IDisposable {
                 if(r.ipv4==myIp||r.Local||!Network.Address(r.ipv4)||!seen.Add(r.ipv4))continue;
                 if(!Peers.TryGetValue(r.ipv4,out var peer)||peer.Id!=r.id)
                     Peers[r.ipv4]=peer=new Peer(r.ipv4){Id=r.id};
+                peer.Host=GameNames.Valid(r.hostname)?r.hostname:null;
                 bool relay=r.cost?.StartsWith("relay",StringComparison.Ordinal)==true;
                 if(peer.Direct!=r.Direct||peer.Relay!=relay)peer.Link.Clear();
                 peer.Direct=r.Direct;peer.Relay=relay;peer.RouteAt=Now;

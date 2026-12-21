@@ -27,6 +27,7 @@ partial class Desktop {
         try{Network.Save(key,value);}catch{Notify("当前设置已生效，未能保存到本机。");}
     }
     void InitQuickPanel(){
+        InitNames();
         CaptionButton(B("Input"),"up","",ink);CaptionButton(B("Output"),"up","",paper);
         CaptionButton(B("ClosePane"),"close","",paper);
         CaptionButton(B("Lan"),"game","游戏联机设置",pale);
@@ -79,13 +80,13 @@ partial class Desktop {
     }
     void DrawPanel(){
         if(pane=="")return;
-        bool lan=pane=="Lan",input=pane=="Input";
+        bool names=pane=="Names",lan=pane=="Lan"||names,input=pane=="Input";
         var symbol=lan?"game":input?"mic":"head";
         Get<Grid>("Overlay").Visibility=Visibility.Visible;
         var box=Get<Border>("Flyout");
         box.HorizontalAlignment=lan?HorizontalAlignment.Left:HorizontalAlignment.Right;
         box.Margin=lan?new Thickness(16,0,0,14):new Thickness(0,0,input?165:26,10);
-        Get<ContentControl>("PaneTitle").Content=Caption(symbol,lan?"游戏联机设置":input?"麦克风":"收听设备",paper);
+        Get<ContentControl>("PaneTitle").Content=Caption(symbol,names?"MagicDNS":lan?"游戏联机设置":input?"麦克风":"收听设备",paper);
         Get<StackPanel>("Choices").Children.Clear();
         Get<ScrollViewer>("PortScroll").MaxHeight=input?126:168;
         Get<StackPanel>("CaptureOptions").Visibility=input?Visibility.Visible:Visibility.Collapsed;
@@ -93,9 +94,19 @@ partial class Desktop {
         Get<StackPanel>("Master").Visibility=pane=="Output"?Visibility.Visible:Visibility.Collapsed;
         T("Percent").Text=Master.Value+"%";
         B("DeviceCheck").Visibility=lan?Visibility.Collapsed:Visibility.Visible;
+        Get<StackPanel>("NameSettings").Visibility=names?Visibility.Visible:Visibility.Collapsed;
+        if(names){
+            C("Magic").IsChecked=magic;
+            Get<TextBox>("DeviceName").Text=device;
+            T("SampleName").Text=GameNames.Domain(device);
+            B("MyName").Visibility=local!=null&&magic?Visibility.Visible:Visibility.Collapsed;
+            T("PaneHint").Text="保存后会把设备名发给群友。启用时，EasyTier 会为 lk.home.arpa 配置 Windows 名称解析规则和虚拟网卡搜索后缀。请只在私人电脑启用。\n\n联机后右键好友昵称复制域名，左键仍复制 IP。更改设置需重新联机。";
+            return;
+        }
         if(lan){
             Option("标准联机   ·   UDP 直连优先",!discovery,()=>ChooseLan(false),symbol);
             Option("搜房辅助   ·   转发 UDP 广播",discovery,()=>ChooseLan(true),"link");
+            Option("MagicDNS    ·    "+(magic?"已选用":"未启用")+"    ›",false,NamePanel,"link");
             T("PaneHint").Text="先联机再启动游戏。搜不到房间时，点房主昵称复制虚拟 IP，或尝试搜房辅助。\n\n辅助会将本机物理网卡发出的 UDP 广播（可能含其他应用的数据）转给群友。只在可信的私人网络使用，退出后关闭。"+
                 (helper==null?"":"\n更换模式需要重新联机，会中断当前游戏和语音。");
             return;

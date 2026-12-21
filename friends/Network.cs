@@ -66,21 +66,37 @@ static class Network {
             return new JavaScriptSerializer().Deserialize<Route[]>(json.Result);
         }
     }
-    public static Process Launch(int rpc,bool discovery){
+    public static Process Launch(int rpc,bool discovery,string host,bool magic){
+        if(!GameNames.Valid(host))throw new InvalidDataException("请检查联机设备名。");
         return Process.Start(new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName,
-            "--lan "+Process.GetCurrentProcess().Id+" "+rpc+(discovery?" broadcast":"")){UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden});
+            "--lan "+Process.GetCurrentProcess().Id+" "+rpc+" "+(discovery?"broadcast":"standard")+" "+host+" "+(magic?"dns":"ip")){UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden});
     }
     public static string GameOptions(bool discovery){
         return "--default-protocol udp --listeners udp://0.0.0.0:0 --lazy-p2p false --disable-relay-data true --private-mode true"+
             (discovery?" --enable-udp-broadcast-relay true":"");
     }
-    public static int RunHelper(int parentId,int rpc,bool discovery){
+    [DllImport("kernel32.dll")]static extern bool AttachConsole(int id);
+    [DllImport("kernel32.dll")]static extern bool FreeConsole();
+    [DllImport("kernel32.dll")]static extern uint GetConsoleProcessList(int[] ids,int length);
+    [DllImport("kernel32.dll")]static extern bool SetConsoleCtrlHandler(IntPtr handler,bool ignore);
+    [DllImport("kernel32.dll")]static extern bool GenerateConsoleCtrlEvent(uint ctrl,uint group);
+    static bool StopCore(Process child){
+        if(child.HasExited)return true;
+        if(!AttachConsole(child.Id))return false;
+        try{
+            var ids=new int[3];
+            if(GetConsoleProcessList(ids,ids.Length)!=2||!ids.Contains(child.Id)||!ids.Contains(Process.GetCurrentProcess().Id))return false;
+            return SetConsoleCtrlHandler(IntPtr.Zero,true)&&GenerateConsoleCtrlEvent(0,0)&&child.WaitForExit(7000);
+        }finally{FreeConsole();}
+    }
+    public static int RunHelper(int parentId,int rpc,bool discovery,string host,bool magic){
+        if(!GameNames.Valid(host))return 16;
         if(rpc<24000||rpc>27999)return 12;
         using(var parent=Process.GetProcessById(parentId)){
             if(!string.Equals(parent.MainModule.FileName,Process.GetCurrentProcess().MainModule.FileName,StringComparison.OrdinalIgnoreCase))return 13;
             var key=Load("group"); if(!Valid(key))return 14;
             Check();
-            var args="--network-name "+Group+" --secure-mode true --hostname LK-"+rpc+
+            var args="--network-name "+Group+" --secure-mode true "+GameNames.Options(host,magic)+
                 " --instance-name LK-"+rpc+" --rpc-portal 127.0.0.1:"+rpc+
                 " --dev-name "+Adapter+" --dhcp 10.203.217.0/24 "+GameOptions(discovery)+
                 " --peers udp://124.221.119.113:3478 tcp://124.221.119.113:11015 --console-log-level error";
@@ -91,7 +107,7 @@ static class Network {
                 try{
                     while(!et.WaitForExit(450)&&!parent.HasExited&&!File.Exists(stop)){}
                 }finally{
-                    if(!et.HasExited){et.Kill();et.WaitForExit(4000);}
+                    if(!StopCore(et)&&!et.HasExited){et.Kill();et.WaitForExit(2500);}
                     if(et.HasExited)CleanupRules(start.FileName);
                 }
                 return parent.HasExited||File.Exists(stop)?0:15;
@@ -121,7 +137,7 @@ static class Network {
     }
     public static void Stop(int rpc,Process host){
         if(host==null)return;
-        if(!host.HasExited){File.WriteAllText(PathOf("stop."+rpc),"stop");if(!host.WaitForExit(3500))return;}
+        if(!host.HasExited){File.WriteAllText(PathOf("stop."+rpc),"stop");if(!host.WaitForExit(11000))return;}
         File.Delete(PathOf("stop."+rpc));host.Dispose();
     }
 }

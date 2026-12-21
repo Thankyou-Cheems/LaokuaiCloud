@@ -91,10 +91,10 @@ partial class Desktop {
         B("Leave").Click+=(s,e)=>Room(0);
         B("Disconnect").Click+=(s,e)=>Disconnect(true);
         B("Trace").Click+=(s,e)=>{
-            try{Clipboard.SetText("唠蒯 06 / EasyTier 2.7.1 / 直连指标为节点时延和丢包率"+Environment.NewLine+string.Join(Environment.NewLine,trace));Notify("已复制近期诊断，不含昵称、地址或密码。");}
+            try{Clipboard.SetText("唠蒯 07 / EasyTier 2.7.1 / 直连指标为节点时延和丢包率"+Environment.NewLine+string.Join(Environment.NewLine,trace));Notify("已复制近期诊断，不含昵称、地址或密码。");}
             catch{Notify("剪贴板忙，请稍后再试。");}
         };
-        B("Copy").Click+=(s,e)=>{if(local!=null)try{Clipboard.SetText(local);Notify("游戏地址已复制");}catch{Notify("请稍后重试复制");}};
+        B("Copy").Click+=(s,e)=>CopyAddress(local);
         B("Mic").Click+=(s,e)=>ToggleMic();
         B("Deaf").Click+=(s,e)=>ToggleDeaf();
         B("Keys").Click+=(s,e)=>{
@@ -118,18 +118,12 @@ partial class Desktop {
         StaticControls();InitQuickPanel();UpdateKeys();Render();hotkeys.Tick+=(s,e)=>CheckKeys();
         for(int i=1;i<=3;i++){int r=i;B("R"+i).Click+=(s,e)=>Room(r);}
         clock.Tick+=(s,e)=>Tick();
-        view.StateChanged+=(s,e)=>{if(view.WindowState==WindowState.Minimized&&tray!=null)view.Hide();};
-        view.Closed+=(s,e)=>{quitting=true;ClosePane();clock.Stop();hotkeys.Stop();Disconnect(false);tray?.Dispose();};
+        WindowBehavior();
     }
-    public void Run(){
-        var app=new Application();
-        tray=new Forms.NotifyIcon{Text="唠蒯 · 好友联机",Icon=System.Drawing.Icon.ExtractAssociatedIcon(Process.GetCurrentProcess().MainModule.FileName)??System.Drawing.SystemIcons.Application,Visible=true};
-        var menu=new Forms.ContextMenuStrip();
-        menu.Items.Add("打开唠蒯",null,(s,e)=>Show());
-        menu.Items.Add("退出并断开联机",null,(s,e)=>view.Close());tray.ContextMenuStrip=menu;
-        tray.DoubleClick+=(s,e)=>Show();
-        view.Loaded+=(s,e)=>{clock.Start();hotkeys.Start();if(Network.Load("auto")=="yes"&&Network.Valid(Network.Load("group")))Connect();};
-        app.Run(view);
+    void CopyAddress(string value){
+        if(string.IsNullOrEmpty(value))return;
+        try{Clipboard.SetText(value);Notify("游戏地址已复制");}
+        catch{Notify("剪贴板忙，请稍后再试。");}
     }
     public void Screenshot(string file,bool online,bool crowded=false,bool roomTab=false,bool small=false,string panelName=""){
         Master.Value=100;Sensitivity.Value=47;
@@ -178,6 +172,7 @@ partial class Desktop {
                 new AudioPort{Id="mic",Name="麦克风  ·  USB Headset",Input=true,Default=true},
                 new AudioPort{Id="mic2",Name="麦克风阵列  ·  Realtek Audio",Input=true,Number=1}
             });
+            device="qingzhu";magic=true;
             pane=panelName;DrawPanel();
         }
         var grid=(Grid)view.Content;
@@ -216,7 +211,7 @@ partial class Desktop {
         }
         trace.Enqueue(line);
     }
-    void Show(){view.Show();view.WindowState=WindowState.Normal;view.Activate();}
+
     bool connecting;
     async void Connect(){
         if(helper!=null||connecting)return;
@@ -227,8 +222,8 @@ partial class Desktop {
         try{
             if(!await Runtime.Ensure(view,info=>Notify(info,120))||quitting){Notify("联机准备已取消");return;}
             Network.Check();
-            Network.Save("nick",nick);Network.Save("group",key);Network.Save("auto","no");
-            rpc=Network.ChoosePort();helper=Network.Launch(rpc,discovery);
+            Network.Save("device",device);Network.Save("nick",nick);Network.Save("group",key);Network.Save("auto","no");
+            rpc=Network.ChoosePort();helper=Network.Launch(rpc,discovery,device,magic);
             started=Group.Now;nextPoll=0;hub=false;Sample(discovery?"开始联机，已请求转发本机广播":"开始联机，标准模式");
             Get<StackPanel>("Setup").Visibility=Visibility.Collapsed;Get<StackPanel>("Online").Visibility=Visibility.Visible;
             T("Me").Text=nick;T("State").Text="正在创建游戏网络";T("Detail").Text="等待本机网卡和群节点";
@@ -265,7 +260,7 @@ partial class Desktop {
             var routes=await Task.Run(()=>Network.Read(port));
             if(host!=helper||host.HasExited)return;
             var own=routes.FirstOrDefault(r=>r.Local&&Network.Address(r.ipv4));
-            if(own==null||own.hostname!="LK-"+port||!Network.OnAdapter(own.ipv4)){
+            if(own==null||own.hostname!=device||!Network.OnAdapter(own.ipv4)){
                 if(group!=null)Drop();
                 T("State").Text="等待游戏网卡";Sample("等待网卡");return;
             }
@@ -367,6 +362,7 @@ partial class Desktop {
     }
     void Render(){
         if(quitting)return;
+        RefreshTray();
         int room=group?.Room??0;
         if(group!=null)lock(group.Sync){
             var people=group.Peers.Values.Where(p=>p.Seen>0).OrderBy(p=>p.Id).ToArray();
@@ -433,7 +429,13 @@ partial class Desktop {
             if(!group.Muted||microphone!=next)throw new Exception("Microphone reopened");
             click("Mic");ApplyPorts(new[]{next});
             if(!group.Muted||speaker!=null||group.Room!=1)throw new Exception("Disconnected output");
-            click("Lan");if(pane!="Lan")throw new Exception("Missing LAN options");click("ClosePane");
+            click("Lan");if(pane!="Lan")throw new Exception("Missing LAN options");
+            var dnsItem=(Button)Get<StackPanel>("Choices").Children[2];
+            dnsItem.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if(pane!="Names"||EditedDevice()!=device||!Unique(device))throw new Exception("MagicDNS panel");
+            group.Peers["127.0.0.1"].Host=device;
+            if(Unique(device))throw new Exception("Duplicate MagicDNS host");
+            click("ClosePane");
             if(pane!=""||discovery)throw new Exception("Broadcast enabled without opt-in");
             click("R2");
             if(rows.Count!=8||!group.Muted||rows.ContainsKey("1"))throw new Exception("Stale room member");
@@ -450,7 +452,9 @@ partial class Desktop {
                     routes.Any(r=>!r.Local&&!r.Direct&&r.hostname=="LK-Probe-2"&&Network.Address(r.ipv4)&&!string.IsNullOrEmpty(r.id))?0:2;
             }
             if(args.Length==2&&args[0]=="--prepare"){Runtime.Install(args[1]);return 0;}
-            if((args.Length==3||args.Length==4&&args[3]=="broadcast")&&args[0]=="--lan")return Network.RunHelper(int.Parse(args[1]),int.Parse(args[2]),args.Length==4);
+            if(args.Length==6&&args[0]=="--lan"&&(args[3]=="standard"||args[3]=="broadcast")&&(args[5]=="ip"||args[5]=="dns"))
+                return Network.RunHelper(int.Parse(args[1]),int.Parse(args[2]),args[3]=="broadcast",args[4],args[5]=="dns");
+            if(args.Length>0&&args[0]=="--lan")return 16;
             if(args.Length==1&&args[0]=="--test-devices"){
                 var ports=AudioPort.Scan();
                 File.WriteAllText("devices-test.txt","Inputs "+ports.Count(p=>p.Input)+"/"+NAudio.Wave.WaveIn.DeviceCount+" outputs "+ports.Count(p=>!p.Input)+"/"+NAudio.Wave.WaveOut.DeviceCount+" defaults "+ports.Count(p=>p.Default));return 0;
@@ -463,16 +467,21 @@ partial class Desktop {
                 new Desktop().Screenshot("crowded.png",true,true);
                 new Desktop().Screenshot("room12.png",true,true,true);
                 new Desktop().Screenshot("narrow.png",true,true,true,true);
-                foreach(var panel in new[]{"Input","Output","Lan"})new Desktop().Screenshot(panel+".png",true,true,true,false,panel);
+                foreach(var panel in new[]{"Input","Output","Lan","Names"})new Desktop().Screenshot(panel+".png",true,true,true,false,panel);
                 return 0;
             }
+            if(args.Length==1&&args[0]=="--test-tray"){
+                using(var check=new EventWaitHandle(false,EventResetMode.AutoReset))new Desktop().Run(check,true);
+                return 0;
+            }
+            using(var wake=new EventWaitHandle(false,EventResetMode.AutoReset,WakeName))
             using(var mutex=new Mutex(true,@"Local\LaokuaiFriendsUI",out var first)){
-                if(first)new Desktop().Run();else MessageBox.Show("唠蒯已在运行，请双击托盘图标。");
+                if(first)new Desktop().Run(wake);else wake.Set();
             }
             return 0;
         }catch(Exception e){
             if(args.Length==0)MessageBox.Show("启动失败，请检查程序包和系统环境。"+e.GetType().Name);
-            else if(args[0]=="--test"||args[0]=="--preview")File.WriteAllText("failure.txt",e.ToString());
+            else if(args[0]=="--test"||args[0]=="--test-tray"||args[0]=="--preview")File.WriteAllText("failure.txt",e.ToString());
             return 1;
         }
     }
