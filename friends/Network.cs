@@ -35,7 +35,7 @@ static class Network {
         File.WriteAllBytes(temp,ProtectedData.Protect(Encoding.UTF8.GetBytes(text),null,DataProtectionScope.CurrentUser));
         if(File.Exists(PathOf(file)))File.Replace(temp,PathOf(file),null);else File.Move(temp,PathOf(file));
     }
-    public static bool Valid(string key)=>Regex.IsMatch(key??"",@"\A[a-zA-Z0-9_-]{20,64}\z");
+    public static bool Valid(string key)=>Regex.IsMatch(key??"",@"\A[a-zA-Z0-9_-]{16,64}\z");
     public static bool Address(string ip)=>ip!=null&&ip.StartsWith(Prefix,StringComparison.Ordinal)&&IPAddress.TryParse(ip,out var a)&&a.ToString()==ip&&a.GetAddressBytes()[3]>0&&a.GetAddressBytes()[3]<255;
     public static bool OnAdapter(string ip)=>NetworkInterface.GetAllNetworkInterfaces().Any(n=>n.Name==Adapter&&n.OperationalStatus==OperationalStatus.Up&&n.GetIPProperties().UnicastAddresses.Any(a=>a.Address.ToString()==ip));
     static string Checked(string name,string hash){

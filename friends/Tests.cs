@@ -27,6 +27,9 @@ static class Tests {
         Check(sample.Loss==0&&sample.Samples==20,"loss expiry");
         sample.Clear();Check(sample.Describe(30000)=="测速中","route transition");
         report.Add("Custom keys, invalid settings, RTT, loss, stale replies and window expiry passed");
+        Check(Network.Valid(new string('A',16))&&Network.Valid(new string('4',64)),"password boundaries");
+        Check(!Network.Valid(new string('A',15))&&!Network.Valid(new string('a',65))&&!Network.Valid("not a valid password"),"password rejection");
+        report.Add("Group password boundaries and invalid characters passed");
         var gate=new Gate();
         Check(!gate.Step(false,true,0),"outside");
         Check(gate.Step(true,true,10)&&gate.Step(false,true,100)&&gate.Step(false,false,200)&&gate.Step(false,false,399)&&!gate.Step(false,false,400),"gate");

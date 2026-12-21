@@ -33,7 +33,7 @@
 <Grid Margin="23,17">
  <StackPanel Orientation="Horizontal">
  <Border Height="48" Width="48" Background="#E0C799" CornerRadius="0"><Path Stroke="#222822" StrokeThickness="3.5"  Data="M10,22 L10,27 M17,15 L17,33 M24,10 L24,38 M31,17 L31,31 M38,21 L38,26"/></Border>
- <StackPanel Margin="15,0"><TextBlock Text="唠蒯" FontSize="27" Foreground="White" FontWeight="Bold"/><TextBlock Text="好友联机   /   测试版  01" FontSize="12" Foreground="#E0C799"/></StackPanel>
+ <StackPanel Margin="15,0"><TextBlock Text="唠蒯" FontSize="27" Foreground="White" FontWeight="Bold"/><TextBlock Text="好友联机   /   测试版  02" FontSize="12" Foreground="#E0C799"/></StackPanel>
  </StackPanel>
  <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
  <TextBlock x:Name="State" Text="未连接" HorizontalAlignment="Right" Foreground="#F5F5EB" FontSize="16" FontWeight="SemiBold"/>

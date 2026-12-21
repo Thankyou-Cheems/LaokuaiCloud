@@ -11,7 +11,7 @@ case "${1:-status}" in
   up)
     [ "$(id -u)" = 0 ]
     [ -s secret.env ] && [ "$(stat -c %a secret.env)" = 600 ]
-    grep -Eq '^ET_NETWORK_SECRET=[A-Za-z0-9_-]{20,64}$' secret.env
+    grep -Eq '^ET_NETWORK_SECRET=[A-Za-z0-9_-]{16,64}$' secret.env
     printf '%s  %s\n' 442d846bae32b644b42e69edbc15080c31ca0c5ae078e8e593d61b5ecf38114f bin/easytier-core 3e251c060ba574cf124b9a36caf2663a63e4ea30ba746e96aee080905a2d9c5b bin/easytier-cli | sha256sum -c -
     if docker container inspect "$name" >/dev/null 2>&1 || ss -Hlun 'sport = :3478' | grep -q .; then echo 'target occupied'; exit 2; fi
     limit=${RELAY_BYTES_PER_SECOND:-375000}

@@ -1,4 +1,4 @@
-# 唠蒯 · 好友联机测试版 01
+# 唠蒯 · 好友联机测试版 02
 
 这是 2026-12-21 起在原仓库内独立开发的 Windows 客户端。旧版 Gryt、SFU、安装器和原有线上入口保持原状。运行方式见 [使用说明](使用说明.txt)。包只供可信好友测试。
 
@@ -28,7 +28,7 @@ node friends/probe.mjs --bench
 
 ## 云端
 
-独立目录 /opt/stacks/laokuai-friends，目录权限 700。relay.sh 与 bin 下的 Linux x86_64 v2.7.1 两个官方可执行文件配套。secret.env 权限 600，仅一行 ET_NETWORK_SECRET，值使用随机生成的 24 位十六进制群密码，不写入仓库。只开放 TCP 11015、UDP 3478。若重启原有语音服务，需先处理 3478 端口冲突。旧的 Gryt / SFU 和社区管理组件已停用，保留私人 CheemsTier。
+独立目录 /opt/stacks/laokuai-friends，目录权限 700。relay.sh 与 bin 下的 Linux x86_64 v2.7.1 两个官方可执行文件配套。secret.env 权限 600，仅一行 ET_NETWORK_SECRET，群密码支持 16 至 64 个英文字母、数字、下划线或短横线，建议随机生成，不写入仓库。只开放 TCP 11015、UDP 3478。若重启原有语音服务，需先处理 3478 端口冲突。旧的 Gryt / SFU 和社区管理组件已停用，保留私人 CheemsTier。
 
 用 sh relay.sh status 查看状态。仅在维护窗口执行 sh relay.sh down 和 sh relay.sh up，前者检查容器标签后仅停删本容器。换密码时停服，更新私密文件，重新启动，再单独通知群成员。停止节点不会强制切断已建立的点对点连接。彻底下线需同时回收新建的云端 TCP 11015 放行规则。
 

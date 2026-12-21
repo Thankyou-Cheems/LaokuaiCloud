@@ -1,6 +1,6 @@
 # 唠蒯 · 好友联机
 
-[下载 Windows x64 测试版 01](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.1) · [使用说明](friends/使用说明.txt) · [源码与构建](friends/README.md)
+[下载 Windows x64 测试版 02](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.2) · [使用说明](friends/使用说明.txt) · [源码与构建](friends/README.md)
 
 在 Windows 上和朋友玩局域网游戏。群内共用一个游戏网络，语音分三个房间。进房默认静音，换房和退出语音都保留游戏连接。
 

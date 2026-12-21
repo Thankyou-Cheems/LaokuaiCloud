@@ -86,7 +86,7 @@ class Desktop {
         B("Leave").Click+=(s,e)=>Room(0);
         B("Disconnect").Click+=(s,e)=>Disconnect(true);
         B("Trace").Click+=(s,e)=>{
-            try{Clipboard.SetText("唠蒯 01 / EasyTier 2.7.1 / 直连指标为节点时延和丢包率"+Environment.NewLine+string.Join(Environment.NewLine,trace));Notify("已复制近期诊断，不含昵称、地址或密码。");}
+            try{Clipboard.SetText("唠蒯 02 / EasyTier 2.7.1 / 直连指标为节点时延和丢包率"+Environment.NewLine+string.Join(Environment.NewLine,trace));Notify("已复制近期诊断，不含昵称、地址或密码。");}
             catch{Notify("剪贴板忙，请稍后再试。");}
         };
         B("Copy").Click+=(s,e)=>{if(local!=null)try{Clipboard.SetText(local);Notify("游戏地址已复制");}catch{Notify("请稍后重试复制");}};
