@@ -1,0 +1,1003 @@
+import { useEffect, useState, useRef, type CSSProperties } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Mic,
+  MicOff,
+  Headphones,
+  HeadphoneOff,
+  Volume2,
+  VolumeX,
+  AudioLines,
+  ChevronUp,
+  Keyboard,
+  Power,
+  Radio,
+  Link,
+  Copy,
+  Settings2,
+  ShieldCheck,
+  SlidersHorizontal,
+  LogOut,
+  TriangleAlert,
+  Pause,
+  Gamepad2,
+  Check,
+  X,
+  ClipboardList,
+  ArrowRight,
+  Monitor,
+  Route,
+  Globe2,
+  UserRound,
+  Network,
+} from "lucide-react";
+import {
+  type Config,
+  type Peer,
+  type Snapshot,
+  initial,
+  get,
+  send,
+  native,
+  rooms,
+  label,
+  done,
+} from "./model";
+import "./style.css";
+
+type Pane = "input" | "output" | "network" | "keys" | "";
+type Act = (op: string, value?: unknown) => void;
+const isDemo = !native && import.meta.env.DEV;
+function voice(p: Peer, room: number) {
+  if (p.stale) return [TriangleAlert, "连接不稳", "risk"] as const;
+  if (!p.room) return [Gamepad2, "只联机", ""] as const;
+  if (p.flags & 2) return [HeadphoneOff, "关闭收听", "off"] as const;
+  if (p.flags & 1) return [MicOff, "已静音", "off"] as const;
+  if (p.flags & 8) return [Pause, "丝瓜模式暂停", ""] as const;
+  if ((p.room === room && p.heard) || (p.room !== room && p.flags & 4))
+    return [AudioLines, "正在说话", "talk"] as const;
+  if (p.flags & 4)
+    return [TriangleAlert, "发话中，未收到声音", "risk"] as const;
+  return [Mic, "麦克风已开启", ""] as const;
+}
+function Person({
+  p,
+  room,
+  inside,
+  cfg,
+  deaf,
+  act,
+}: {
+  p: Peer;
+  room: number;
+  inside: boolean;
+  cfg: Config;
+  deaf: boolean;
+  act: Act;
+}) {
+  const [Icon, text, style] = voice(p, room);
+  const [drag, setDrag] = useState<number | null>(null),
+    before = useRef(1);
+  const base = drag ?? p.volume;
+  const db = p.heard && cfg.balance && !deaf && cfg.master > 0 ? p.db : 0;
+  const effective = base * 10 ** (db / 20);
+  const set = (value: number) => act("volume", { ip: p.ip, value });
+  const metric =
+    p.ms == null
+      ? "wait"
+      : p.ms >= 180 || (p.loss ?? 0) >= 10
+        ? "bad"
+        : p.ms >= 90 || (p.loss ?? 0) > 0
+          ? "warn"
+          : "good";
+  return (
+    <div className={"row " + style}>
+      <button
+        className="name"
+        title={
+          p.ip + " · 左键复制 IP，右键复制域名 " + p.host + ".lk.home.arpa"
+        }
+        onClick={() => act("copy", { ip: p.ip })}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          act("copy", { ip: p.ip, dns: true });
+        }}
+      >
+        <b>{Array.from(p.name)[0]}</b>
+        <strong>{p.name}</strong>
+      </button>
+      <span title={text} className={"speak " + style}>
+        <Icon size={17} />
+      </span>
+      <div
+        className={"quality " + metric}
+        title="语音端口往返时延与最近 20 次探测丢包率"
+      >
+        <i>
+          {[1, 2, 3, 4].map((n) => (
+            <em key={n} style={{ height: n * 3 + 2 }} />
+          ))}
+        </i>
+        <b>{["未知", "P2P", "中继"][p.route]}</b>
+        <span>
+          {p.ms != null ? p.ms + " ms" : p.loss != null ? "无回包" : "测速中"}
+        </span>
+        {p.loss != null && <small>丢包 {p.loss}%</small>}
+      </div>
+      {inside ? (
+        <div
+          className="vol"
+          title={
+            "手动 " +
+            Math.round(100 * base) +
+            "% · 自动 " +
+            db.toFixed(1) +
+            " dB · 双击恢复 100%"
+          }
+        >
+          <button
+            onClick={() => {
+              if (base > 0) {
+                before.current = base;
+                set(0);
+              } else set(before.current);
+            }}
+            aria-label={base ? "在本机静音" : "恢复收听队友"}
+          >
+            {base ? (
+              <Volume2 size={15} />
+            ) : (
+              <VolumeX className="risk" size={15} />
+            )}
+          </button>
+          <input
+            aria-label={p.name + " 的音量"}
+            type="range"
+            min="0"
+            max="2"
+            step=".01"
+            style={
+              {
+                "--level": Math.min(100, 50 * effective) + "%",
+                "--fill":
+                  db < -0.05 ? "#c7751c" : db > 0.05 ? "#318950" : "#586a50",
+              } as CSSProperties
+            }
+            value={base}
+            onChange={(e) => {
+              const n = e.target.valueAsNumber;
+              if (e.target.matches(":active")) setDrag(n);
+              set(n);
+            }}
+            onPointerUp={() => setDrag(null)}
+            onPointerCancel={() => setDrag(null)}
+            onBlur={() => setDrag(null)}
+            onDoubleClick={() => {
+              setDrag(null);
+              set(1);
+            }}
+          />
+          <small className={db < -0.05 ? "warn" : db > 0.05 ? "good" : ""}>
+            {Math.round(100 * effective)}%
+          </small>
+        </div>
+      ) : (
+        <span className="channel">{rooms[p.room]}</span>
+      )}
+    </div>
+  );
+}
+function Switch({
+  value,
+  onChange,
+  children,
+}: {
+  value: boolean;
+  onChange: (v: boolean) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="switch"
+      role="switch"
+      aria-checked={value}
+      onClick={() => onChange(!value)}
+    >
+      {children}
+      <i />
+    </button>
+  );
+}
+function Keys({
+  cfg,
+  act,
+  close,
+}: {
+  cfg: Config;
+  act: Act;
+  close: () => void;
+}) {
+  const [keys, setKeys] = useState(cfg.bindings),
+    [pending, setPending] = useState(-1);
+  const duplicate = keys.some((k, i) => !!k && keys.indexOf(k) !== i);
+  const set = (i: number, k: number) => {
+    setKeys((prev) => prev.map((v, n) => (n === i ? k : v)));
+    setPending(-1);
+  };
+  useEffect(() => {
+    const pick = (e: KeyboardEvent | MouseEvent) => {
+      if (pending < 0) return;
+      const k =
+        e instanceof KeyboardEvent
+          ? e.keyCode
+          : (({ 1: 4, 3: 5, 4: 6 } as Record<number, number>)[e.button] ?? 0);
+      if (!k || [16, 17, 18, 91, 92].includes(k)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (k === 27) setPending(-1);
+      else
+        set(
+          pending,
+          k +
+            (e.ctrlKey ? 256 : 0) +
+            (e.altKey ? 512 : 0) +
+            (e.shiftKey ? 1024 : 0),
+        );
+    };
+    window.addEventListener("keydown", pick, true);
+    window.addEventListener("mousedown", pick, true);
+    return () => {
+      window.removeEventListener("keydown", pick, true);
+      window.removeEventListener("mousedown", pick, true);
+    };
+  }, [pending]);
+  return (
+    <>
+      <p>编辑期间保持静音。可组合 Ctrl、Alt、Shift，支持鼠标中键和侧键。</p>
+      {[
+        "丝瓜模式 · 触发键 1",
+        "丝瓜模式 · 触发键 2",
+        "丝瓜模式 · 触发键 3",
+        "切换麦克风",
+        "切换收听",
+        "按住说话",
+      ].map((l, i) => (
+        <div className="key" key={l}>
+          <span>{l}</span>
+          <button
+            className={pending === i ? "gold" : ""}
+            onClick={() => setPending(i)}
+          >
+            {pending === i ? "请按键…" : label(keys[i])}
+          </button>
+          <button onClick={() => set(i, 0)} title="清除">
+            <X size={15} />
+          </button>
+        </div>
+      ))}
+      {duplicate && <p className="risk">按键重复，请重新设置。</p>}
+      <div className="pair">
+        <button
+          onClick={() => {
+            setKeys(initial.cfg.bindings);
+            setPending(-1);
+          }}
+        >
+          恢复默认
+        </button>
+        <button
+          className="gold"
+          disabled={duplicate || pending !== -1}
+          onClick={() => {
+            act("config", { bindings: keys });
+            close();
+          }}
+        >
+          保存按键
+        </button>
+      </div>
+    </>
+  );
+}
+function Settings({
+  pane,
+  s,
+  act,
+  close,
+}: {
+  pane: Pane;
+  s: Snapshot;
+  act: Act;
+  close: () => void;
+}) {
+  const c = s.cfg,
+    online = s.status !== "idle";
+  const [device, setDevice] = useState(c.device),
+    [magic, setMagic] = useState(c.magic),
+    [broadcast, setBroadcast] = useState(c.broadcast);
+  const input = pane === "input";
+  const [slider, setSlider] = useState<number | null>(null);
+  const id = input ? c.input : c.output;
+  const ports = s.ports.filter((p) => p.input === input);
+  const valid =
+    /^[a-z0-9][a-z0-9-]{0,22}[a-z0-9]$/.test(device) && device !== "localhost";
+  const current = ports.find((p) => (id ? p.id === id : p.system));
+  const title = {
+    input: "麦克风",
+    output: "收听设备",
+    network: "游戏联机设置",
+    keys: "按键设置",
+    "": "",
+  }[pane];
+  const Icon = {
+    input: Mic,
+    output: Headphones,
+    network: Gamepad2,
+    keys: Keyboard,
+    "": Settings2,
+  }[pane];
+  return (
+    <div
+      className={"shade " + pane}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <section role="dialog" aria-label={title}>
+        <header>
+          <Icon size={20} />
+          {title}
+          <button onClick={close} title="关闭">
+            <X size={18} />
+          </button>
+        </header>
+        {pane === "keys" ? (
+          <Keys cfg={c} act={act} close={close} />
+        ) : pane === "network" ? (
+          <>
+            <Switch value={c.tray} onChange={(tray) => act("config", { tray })}>
+              <Monitor />
+              关闭窗口时收进托盘
+            </Switch>
+            <p>收进托盘后联机、语音和麦克风保持原状态。</p>
+            <div className="line" />
+            <label>固定设备名</label>
+            <input
+              type="text"
+              disabled={online}
+              value={device}
+              onChange={(e) => setDevice(e.target.value.toLowerCase())}
+              maxLength={24}
+            />
+            <p className="goldtext">
+              {valid
+                ? device + ".lk.home.arpa"
+                : "输入 2–24 位英文字母、数字或中间的短横线"}
+            </p>
+            <fieldset disabled={online}>
+              <Switch value={magic} onChange={setMagic}>
+                <Globe2 />
+                MagicDNS
+              </Switch>
+              <p>
+                启用后由 EasyTier 配置 Windows
+                域名解析规则和虚拟网卡搜索后缀。设备名会显示给群友。
+              </p>
+              <Switch value={broadcast} onChange={setBroadcast}>
+                <Radio />
+                搜房辅助
+              </Switch>
+              <p>
+                仅在可信的私人网络使用。可能转发其他程序的 UDP
+                广播给群友，退出后关闭。
+              </p>
+            </fieldset>
+            {online ? (
+              <p>先退出对局并断开联机，再修改网络设置。</p>
+            ) : (
+              <button
+                disabled={!valid}
+                className="gold wide"
+                onClick={() => {
+                  act("config", { device, magic, broadcast });
+                  close();
+                }}
+              >
+                保存网络设置
+              </button>
+            )}
+            {["waiting", "online"].includes(s.status) && (
+              <button
+                className="wide"
+                onClick={() => {
+                  if (
+                    confirm("将断开当前游戏和语音，保留已记住的密码。继续吗？")
+                  ) {
+                    act("pause");
+                    close();
+                  }
+                }}
+              >
+                断开联机以修改设置
+              </button>
+            )}
+            {s.ip && c.magic && (
+              <button
+                className="wide"
+                onClick={() => {
+                  act("copy", { dns: true });
+                  close();
+                }}
+              >
+                核对并复制本机域名
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="ports">
+              {[{ id: "", name: "跟随系统默认" }, ...ports].map((port) => (
+                <button
+                  className={id === port.id ? "gold" : ""}
+                  key={port.id}
+                  title={port.name}
+                  onClick={() => act("config", { [pane]: port.id })}
+                >
+                  {id === port.id ? <Check /> : <Icon />}
+                  <span>{port.name}</span>
+                </button>
+              ))}
+            </div>
+            <p>{current?.name ?? "暂未找到设备，请检查系统设置"}</p>
+            {input && (
+              <div className="pair">
+                <Switch
+                  value={c.noise}
+                  onChange={(noise) => act("config", { noise })}
+                >
+                  麦克风降噪
+                </Switch>
+                <Switch
+                  value={c.echo}
+                  onChange={(echo) => act("config", { echo })}
+                >
+                  回声消除
+                </Switch>
+              </div>
+            )}
+            <label>
+              {input ? "开麦灵敏度" : "收听总音量"}
+              <span>
+                {input
+                  ? "-" + (slider ?? c.threshold) + " dBFS"
+                  : (slider ?? c.master) + "%"}
+              </span>
+            </label>
+            <input
+              aria-label={input ? "开麦灵敏度" : "收听总音量"}
+              type="range"
+              min={input ? 25 : 0}
+              max={input ? 65 : 150}
+              value={slider ?? (input ? c.threshold : c.master)}
+              onPointerUp={() => setSlider(null)}
+              onChange={(e) => {
+                if (e.target.matches(":active"))
+                  setSlider(e.target.valueAsNumber);
+                act("config", {
+                  [input ? "threshold" : "master"]: e.target.valueAsNumber,
+                });
+              }}
+              onDoubleClick={() =>
+                act("config", {
+                  [input ? "threshold" : "master"]: input ? 47 : 100,
+                })
+              }
+            />
+            {input ? (
+              <p>
+                向右更容易捕捉轻声。试麦会先静音，录制 5
+                秒后在本机回放，不发送给队友。
+              </p>
+            ) : (
+              <Switch
+                value={c.chimes}
+                onChange={(chimes) => act("config", { chimes })}
+              >
+                频道与麦克风提示音
+              </Switch>
+            )}
+            <button
+              className="wide gold"
+              disabled={!s.audio}
+              onClick={() =>
+                act(s.levels.trial ? "cancel" : input ? "trial" : "tone")
+              }
+            >
+              {s.levels.trial === "play"
+                ? "正在播放 · 停止"
+                : s.levels.trial === "record"
+                  ? "正在试麦 · 停止"
+                  : input
+                    ? "试麦 · 录制后回放"
+                    : "播放测试音"}
+            </button>
+            {input && (
+              <div className="meter">
+                <b style={{ width: (s.levels.meter ?? 0) + "%" }} />
+              </div>
+            )}
+            {s.message && <p>{s.message}</p>}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+function App() {
+  const [s, set] = useState(initial),
+    [pane, open] = useState<Pane>(""),
+    [inside, tab] = useState(false);
+  const [nick, setNick] = useState<string>(),
+    [remember, keep] = useState(true),
+    [err, setErr] = useState("");
+  const password = useRef<HTMLInputElement>(null),
+    prev = useRef(0);
+  const c = s.cfg,
+    room = s.room,
+    online = s.status === "online",
+    busy = ["waiting", "starting", "stopping"].includes(s.status);
+  function act(op: string, value: unknown = null) {
+    if (isDemo) {
+      set((x) => {
+        if (op === "join")
+          return { ...x, room: Number(value), muted: true, deaf: false };
+        if (op === "config")
+          return { ...x, cfg: { ...x.cfg, ...(value as Partial<Config>) } };
+        if (op === "stop" || op === "pause")
+          return { ...initial, status: "idle", cfg: x.cfg };
+        if (op === "mic") return { ...x, muted: !x.muted };
+        if (op === "deaf") return { ...x, muted: true, deaf: !x.deaf };
+        if (op === "volume") {
+          const v = value as { ip: string; value: number };
+          return {
+            ...x,
+            peers: x.peers.map((p) =>
+              p.ip === v.ip ? { ...p, volume: v.value } : p,
+            ),
+          };
+        }
+        return x;
+      });
+      return;
+    }
+    send(op, value).catch(() => setErr("操作失败，请检查客户端状态。"));
+  }
+  function show(next: Pane) {
+    if (pane === "keys" || next === "keys") act("edit", next === "keys");
+    if (pane === "input" || pane === "output") act("cancel");
+    if (next === "input" || next === "output") act("scan");
+    open(next);
+  }
+  useEffect(() => {
+    let alive = true,
+      t = 0;
+    async function poll() {
+      try {
+        let state = await get();
+        if (!alive) return;
+        if (
+          state.smoke &&
+          state.status === "idle" &&
+          state.cfg.nick === "离线自检"
+        ) {
+          if (state.cfg.master === 100) {
+            await send("config", { master: 83 });
+          } else if (
+            state.message === "offline-ok" &&
+            state.levels.meter !== undefined
+          ) {
+            if (!sessionStorage.getItem("smoke-reload")) {
+              sessionStorage.setItem("smoke-reload", "yes");
+              window.location.reload();
+              return;
+            }
+            set(state);
+            sessionStorage.removeItem("smoke-reload");
+            setTimeout(() => void done(), 200);
+            return;
+          }
+        }
+        state = { ...initial, ...state };
+        if (state.room !== prev.current) {
+          prev.current = state.room;
+          tab(!!state.room);
+        }
+        set(state);
+        setErr("");
+      } catch {
+        setErr("界面与核心通信中断，正在重试。");
+      }
+      if (alive) t = window.setTimeout(poll, 180);
+    }
+    if (isDemo)
+      import("./fixture").then((f) => {
+        set(f.fixture());
+        tab(true);
+      });
+    else void poll();
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, []);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && pane) show("");
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [pane]);
+  const list =
+    inside && room ? s.peers.filter((p) => p.room === room) : s.peers;
+  const count = (n: number) =>
+    s.peers.filter((p) => p.room === n).length + Number(n === room);
+  const state = online
+    ? s.hub
+      ? "已接入好友群"
+      : "本机网卡已就绪"
+    : (
+        {
+          idle: "未连接",
+          boot: "正在初始化",
+          error: "无法启动",
+          busy: "已有客户端运行",
+          starting: "准备联机",
+          waiting: "等待游戏网卡",
+          stopping: "正在断开",
+        } as Record<string, string>
+      )[s.status];
+  const voiceState = s.deaf
+    ? "已关闭收听"
+    : s.muted
+      ? "麦克风已静音"
+      : s.levels.blocked
+        ? "丝瓜模式暂停"
+        : !s.levels.playing
+          ? "等待同房成员或设备"
+          : s.levels.talking
+            ? "正在说话"
+            : c.bindings[5]
+              ? "按住 " + label(c.bindings[5]) + " 说话"
+              : "麦克风已开";
+  const Self = s.deaf
+    ? HeadphoneOff
+    : s.muted
+      ? MicOff
+      : s.levels.blocked
+        ? Pause
+        : s.levels.talking
+          ? AudioLines
+          : Mic;
+  const msg =
+    err ||
+    s.message ||
+    (s.status === "busy"
+      ? "请先退出 07 版，再重新启动。"
+      : s.status === "error"
+        ? "联机进程不可用，请退出后重新启动。"
+        : online && !s.hub
+          ? "暂未连到群节点，已有直连仍可继续。"
+          : !s.audio && online
+            ? "音频服务正在恢复。"
+            : room
+              ? "换房自动静音，调整音量仅影响自己。"
+              : "进入同一频道后可以通话。");
+  const conn = online || s.status === "waiting";
+  return (
+    <main>
+      <aside>
+        <div className="brand">
+          <div className="logo">
+            <AudioLines strokeWidth={2.6} size={34} />
+          </div>
+          <div>
+            <h1>唠蒯</h1>
+            <small>LAOKUAI　/　08</small>
+          </div>
+        </div>
+        <div className="side">
+          {conn ? (
+            <>
+              <div className="mine">
+                <h3>{c.nick}</h3>
+                <button
+                  title="断开游戏网络并忘记群密码"
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "将断开游戏与语音，并清除本机保存的群密码。继续吗？",
+                      )
+                    )
+                      act("stop");
+                  }}
+                >
+                  <Power size={17} />
+                </button>
+                <button
+                  className="myip"
+                  title="复制地址，右键核对域名"
+                  disabled={!s.ip}
+                  onClick={() => act("copy", {})}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    act("copy", { dns: true });
+                  }}
+                >
+                  <Copy size={15} />
+                  {s.ip || "等待分配地址"}
+                </button>
+              </div>
+              <div className="rtitle">语音频道</div>
+              {rooms.slice(1).map((name, i) => (
+                <button
+                  key={name}
+                  disabled={!online}
+                  className={"room " + (i + 1 === room ? "gold" : "")}
+                  onClick={() => {
+                    if (room !== i + 1) act("join", i + 1);
+                    tab(true);
+                  }}
+                >
+                  {room === i + 1 ? <AudioLines /> : <Volume2 />}
+                  {name}
+                  <span>{String(count(i + 1)).padStart(2, "0")}</span>
+                </button>
+              ))}
+            </>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (s.status !== "idle" || !password.current) return;
+                act("connect", {
+                  nick: nick ?? c.nick,
+                  password: password.current.value,
+                  remember,
+                });
+                password.current.value = "";
+              }}
+            >
+              <h2>加入好友群</h2>
+              <label>
+                昵称
+                <input
+                  required
+                  maxLength={16}
+                  type="text"
+                  value={nick ?? c.nick}
+                  onChange={(e) => setNick(e.target.value)}
+                  autoComplete="off"
+                />
+              </label>
+              <label>
+                群密码
+                <input
+                  ref={password}
+                  type="password"
+                  required={!s.saved}
+                  maxLength={64}
+                  placeholder={s.saved ? "已在本机记住" : "请输入群密码"}
+                  autoComplete="off"
+                />
+              </label>
+              <Switch value={remember} onChange={keep}>
+                记住本机并自动联机
+              </Switch>
+              <button
+                className="gold wide"
+                type="submit"
+                disabled={s.status !== "idle"}
+              >
+                <ArrowRight />
+                {busy ? state : "连接游戏网络"}
+              </button>
+              <p>授权后会创建并放行虚拟网卡。请只在私人电脑加入可信群。</p>
+            </form>
+          )}
+        </div>
+        <button className="net" onClick={() => show("network")}>
+          <Gamepad2 />
+          游戏联机设置
+        </button>
+        <div className="toggles">
+          <Switch
+            value={c.balance}
+            onChange={(balance) => act("config", { balance })}
+          >
+            <SlidersHorizontal />
+            动态响度均衡
+          </Switch>
+          <small>圆点为手动值，彩条为实际增益</small>
+          <Switch
+            value={c.protect}
+            onChange={(protect) => act("config", { protect })}
+          >
+            <ShieldCheck />
+            丝瓜模式
+          </Switch>
+        </div>
+      </aside>
+      <article>
+        <nav>
+          <button
+            className={"tab " + (!inside || !room ? "active" : "")}
+            onClick={() => tab(false)}
+          >
+            在线好友<b>{s.peers.length}</b>
+          </button>
+          {!!room && (
+            <button
+              className={"tab " + (inside ? "active" : "")}
+              onClick={() => tab(true)}
+            >
+              {rooms[room]}
+              <b>{count(room)}</b>
+            </button>
+          )}
+          <div className="tools">
+            <button
+              onClick={() => act("diagnostics")}
+              title="仅复制联机状态与汇总，不含密码、地址或昵称"
+            >
+              <ClipboardList />
+              复制诊断
+            </button>
+            <button onClick={() => show("keys")}>
+              <Keyboard />
+              按键设置
+            </button>
+          </div>
+        </nav>
+        <div className={"banner " + (s.hub ? "active" : "")}>
+          <Link />
+          {state}
+          <span>
+            {online
+              ? (inside && room ? "同房" : "全群") +
+                "　" +
+                list.filter((p) => p.route === 1).length +
+                " 直连　" +
+                list.filter((p) => p.route === 2).length +
+                " 中继" +
+                (list.some((p) => !p.route)
+                  ? "　" + list.filter((p) => !p.route).length + " 未知"
+                  : "")
+              : "EasyTier　2.7.1"}
+          </span>
+        </div>
+        {list.length || (inside && room) ? (
+          <div className={"roster " + (inside && room ? "inside" : "")}>
+            <div className="row head">
+              <span>{inside && room ? "房间成员" : "好友"}</span>
+              <span>语音</span>
+              <span>连接质量</span>
+              <span>
+                {inside && room
+                  ? c.balance
+                    ? "本地音量 · 实时均衡"
+                    : "本地音量"
+                  : "所在频道"}
+              </span>
+            </div>
+            <div className="body">
+              {!!room && inside && (
+                <div className="row self">
+                  <div className="name">
+                    <b>{Array.from(c.nick)[0]}</b>
+                    <strong>{c.nick} · 我</strong>
+                  </div>
+                  <Self size={17} />
+                  <span>本机</span>
+                  <span>{voiceState}</span>
+                </div>
+              )}
+              {list.map((p) => (
+                <Person
+                  key={p.id + p.ip}
+                  p={p}
+                  room={room}
+                  inside={!!room && inside}
+                  cfg={c}
+                  deaf={s.deaf}
+                  act={act}
+                />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="empty">
+            <div className="radar">
+              <Route />
+              <Network />
+              <div>
+                <Radio size={42} />
+              </div>
+              <UserRound />
+            </div>
+            <h2>{online ? "等待好友上线" : "连接后，在这里遇见队友"}</h2>
+            <p>
+              {online
+                ? "好友进入同一游戏网络后会自动出现。"
+                : "同群就能联机，进入同一频道后可以通话。"}
+            </p>
+          </div>
+        )}
+      </article>
+      <footer>
+        <div className="status">
+          {room ? <Self size={26} /> : <Headphones size={26} />}
+          <div>
+            <strong>
+              {room ? rooms[room] + " · " + voiceState : "尚未加入语音房"}
+            </strong>
+            {!!room && !s.muted && (
+              <div className="meter inline">
+                <b style={{ width: (s.levels.meter || 0) + "%" }} />
+              </div>
+            )}
+            <p>{msg}</p>
+          </div>
+        </div>
+        <div className="split">
+          <button
+            className="gold"
+            disabled={!room || s.deaf}
+            onClick={() => act("mic")}
+          >
+            {s.muted ? <Mic /> : <MicOff />}
+            {s.muted ? "开启麦克风" : "静音"}
+          </button>
+          <button
+            className="gold arrow"
+            title="选择麦克风和试麦"
+            onClick={() => show("input")}
+          >
+            <ChevronUp />
+          </button>
+        </div>
+        <div className="split">
+          <button disabled={!room} onClick={() => act("deaf")}>
+            {s.deaf ? <Headphones /> : <HeadphoneOff />}
+            {s.deaf ? "恢复收听" : "关闭收听"}
+          </button>
+          <button
+            className="arrow"
+            title="选择收听设备"
+            onClick={() => show("output")}
+          >
+            <ChevronUp />
+          </button>
+        </div>
+        <button
+          className="leave"
+          disabled={!room}
+          onClick={() => act("join", 0)}
+        >
+          <LogOut />
+          退出语音
+        </button>
+      </footer>
+      {pane && (
+        <Settings
+          key={pane}
+          pane={pane}
+          s={s}
+          act={act}
+          close={() => show("")}
+        />
+      )}
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

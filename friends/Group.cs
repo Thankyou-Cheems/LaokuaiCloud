@@ -63,11 +63,12 @@ sealed class Peer {
         for(int i=0;i<count;i++)bus[i]+=pcm[i]*gain;
     }
 }
-sealed class Group:IDisposable {
+sealed partial class Group:IDisposable {
     static readonly Stopwatch Timer=Stopwatch.StartNew();
     public static long Now=>Timer.ElapsedMilliseconds+10000;
     public readonly Dictionary<string,Peer> Peers=new Dictionary<string,Peer>();
     public readonly object Sync=new object();
+#if !WINDOWS_BRIDGE
     readonly UdpClient socket;
     readonly Thread reader;
     readonly byte[] nickname;
@@ -180,6 +181,7 @@ sealed class Group:IDisposable {
         }
     }
     public volatile float OutputVolume=1;
+#endif
     public void Mix(short[] samples){
         Array.Clear(mix,0,mix.Length);
         lock(Sync){
@@ -191,9 +193,11 @@ sealed class Group:IDisposable {
         mixGain=goal<mixGain?goal:mixGain+(goal-mixGain)*.16f;
         for(int i=0;i<960;i++)samples[i]=(short)(mix[i]*volume*mixGain);
     }
+#if !WINDOWS_BRIDGE
     public void Dispose(){
         if(closed)return;
         closed=true;socket.Close();reader.Join(1200);
     }
+#endif
 }
 }

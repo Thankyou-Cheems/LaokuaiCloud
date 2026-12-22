@@ -36,10 +36,13 @@ static class Runtime {
             progress("正在从 GitHub 获取 EasyTier 2.7.1…");
             string temp=Path.GetTempFileName();
             try{
-                using(var client=new WebClient())await client.DownloadFileTaskAsync(new Uri(Url),temp);
+                using(var client=new WebClient()){
+                    if(owner==null)client.DownloadFile(new Uri(Url),temp);
+                    else await client.DownloadFileTaskAsync(new Uri(Url),temp);
+                }
                 await Task.Run(()=>Install(temp));return true;
             }catch(WebException){
-                if(!owner.IsVisible)return false;
+                if(owner!=null&&!owner.IsVisible)return false;
                 MessageBox.Show(owner,"无法下载，请选择已保存的官方压缩包。","下载未完成");
             }finally{File.Delete(temp);}
         }

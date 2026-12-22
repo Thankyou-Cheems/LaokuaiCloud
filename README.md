@@ -1,6 +1,8 @@
 # 唠蒯 · 好友联机
 
-[下载 Windows x64 测试版 07](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.7) · [使用说明](friends/使用说明.txt) · [源码与构建](friends/README.md)
+[Windows x64 预发布版 08](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.8) · [使用说明](friends/desktop/使用说明.txt) · [源码与构建](friends/desktop/README.md) · [回退到 07](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.7)
+
+08 使用 Rust 管理联机与语音会话，界面迁至 Tauri 2 和 React。音频与 Windows 联机助手分进程运行。需要 WebView2 和 .NET Framework 4.8。先在托盘彻底退出原版，解压到新文件夹。两版共用当前用户保存的配置，不能在同一台电脑同时运行。
 
 在 Windows 上和朋友玩局域网游戏。群内共用一个游戏网络，语音分三个房间。进房默认静音，换房和退出语音都保留游戏连接。
 

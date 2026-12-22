@@ -40,6 +40,7 @@ sealed class Bindings {
     public bool PushToTalk=>Keys[5]!=0;
     public string Summary=>string.Join(" / ",Keys.Take(3).Where(k=>k!=0).Select(Label));
 
+#if !WINDOWS_BRIDGE
     public Bindings Edit(Window owner,bool preview=false){
         var dlg=new Window{Title="唠蒯   /   语音按键",Width=475,SizeToContent=SizeToContent.Height,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize,FontFamily=owner.FontFamily,
@@ -115,5 +116,6 @@ sealed class Bindings {
         }
         return dlg.ShowDialog()==true?new Bindings(next):this;
     }
+#endif
 }
 }

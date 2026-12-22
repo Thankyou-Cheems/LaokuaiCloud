@@ -20,6 +20,7 @@ partial class Desktop {
         }
         return result;
     }
+#if !WINDOWS_BRIDGE
     WaveOutEvent cueOutput;
     RawSourceWaveStream cueSource;
     long cueEnd,lastPeerCue;
@@ -59,5 +60,6 @@ partial class Desktop {
         }
         previousMembers=current;
     }
+#endif
 }
 }

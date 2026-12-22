@@ -28,3 +28,8 @@ __pycache__/
 /friends/machine-id
 /friends/managed/
 **/web-login.txt
+/friends/desktop/dist/
+/friends/desktop/target/
+/friends/desktop/gen/
+/friends/desktop/icons/
+/friends/desktop/node_modules/

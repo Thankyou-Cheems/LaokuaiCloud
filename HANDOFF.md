@@ -1,4 +1,8 @@
-# 好友联机测试版 07
+# 好友联机预发布版 08
+
+当前 Windows 入口见 [friends/desktop](friends/desktop/README.md)。原 07 客户端作为回退，沿用现有节点、群密码和 EasyTier 2.7.1。跨家庭网络、实体音频设备、真实游戏长局待测。
+
+## 好友联机测试版 07
 
 2026-12-21 起，当前客户端和节点见 [friends/README.md](friends/README.md)。旧 Gryt、SFU 和社区管理服务已停用。下文仅供历史追溯。
 

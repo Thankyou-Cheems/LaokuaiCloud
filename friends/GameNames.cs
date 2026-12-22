@@ -42,6 +42,7 @@ static class GameNames {
     }
 }
 
+#if !WINDOWS_BRIDGE
 partial class Desktop {
     string device=GameNames.Device(Network.Load("device"));
     bool magic=Network.Load("magic")=="yes",resolving;
@@ -105,4 +106,5 @@ partial class Desktop {
         finally{resolving=false;}
     }
 }
+#endif
 }
