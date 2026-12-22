@@ -60,7 +60,15 @@ function voice(p: Peer, room: number) {
     return [TriangleAlert, "发话中，未收到声音", "risk"] as const;
   return [Mic, "麦克风已开启", ""] as const;
 }
+function slot(p: Peer) {
+  return Number(p.ip.split(".").pop());
+}
+function badge(role: number) {
+  return ["成员", "管理员", "群主"][role] ?? "成员";
+}
 function Person({
+  s,
+  inspect,
   p,
   room,
   inside,
@@ -68,6 +76,8 @@ function Person({
   deaf,
   act,
 }: {
+  s: Snapshot;
+  inspect: (ip: string) => void;
   p: Peer;
   room: number;
   inside: boolean;
@@ -76,6 +86,8 @@ function Person({
   act: Act;
 }) {
   const [Icon, text, style] = voice(p, room);
+  const member = s.access?.roles.find((r) => r.slot === slot(p));
+  const can = !!s.managed && (s.access?.role ?? 0) > (member?.role ?? 0);
   const [drag, setDrag] = useState<number | null>(null),
     before = useRef(1);
   const base = drag ?? p.volume;
@@ -92,20 +104,43 @@ function Person({
           : "good";
   return (
     <div className={"row " + style}>
-      <button
-        className="name"
-        title={
-          p.ip + " · 左键复制 IP，右键复制域名 " + p.host + ".lk.home.arpa"
-        }
-        onClick={() => act("copy", { ip: p.ip })}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          act("copy", { ip: p.ip, dns: true });
-        }}
-      >
-        <b>{Array.from(p.name)[0]}</b>
-        <strong>{p.name}</strong>
-      </button>
+      <div className="identity">
+        <button
+          className="name"
+          draggable={can}
+          onDragStart={(e) => {
+            if (!can) return;
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("application/x-laokuai", p.ip);
+          }}
+          title={
+            p.ip + " · 左键复制 IP，右键复制域名 " + p.host + ".lk.home.arpa"
+          }
+          onClick={() => act("copy", { ip: p.ip })}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            act("copy", { ip: p.ip, dns: true });
+          }}
+        >
+          <b>{Array.from(p.name)[0]}</b>
+          <strong>{p.name}</strong>
+          {!!member?.role && (
+            <ShieldCheck size={15} aria-label={badge(member.role)} />
+          )}
+          {member?.muted && (
+            <MicOff size={14} className="risk" aria-label="被禁麦" />
+          )}
+        </button>
+        {can && (
+          <button
+            className="moderate"
+            title={"管理 " + p.name + " · 拖动昵称可换房"}
+            onClick={() => inspect(p.ip)}
+          >
+            •••
+          </button>
+        )}
+      </div>
       <span title={text} className={"speak " + style}>
         <Icon size={17} />
       </span>
@@ -534,7 +569,147 @@ function Settings({
     </div>
   );
 }
+function Management({
+  s,
+  ip,
+  act,
+  close,
+}: {
+  s: Snapshot;
+  ip: string;
+  act: Act;
+  close: () => void;
+}) {
+  const p = s.peers.find((p) => p.ip === ip);
+  const own = s.access?.role ?? 0;
+  const target = p ? slot(p) : 0;
+  const member = s.access?.roles.find((r) => r.slot === target);
+  const role = member?.role ?? 0;
+  const code = useRef<HTMLInputElement>(null);
+  const command = (op: string, room?: number) => {
+    if (!p || own <= role) return;
+    if (
+      op === "kick" &&
+      !confirm(
+        "将断开 " + p.name + " 的游戏和语音，3 分钟内不能重新加入。继续吗？",
+      )
+    )
+      return;
+    if (
+      op === "grant" &&
+      !confirm("授权 " + p.name + " 管理普通成员？对方也可以任命管理员。")
+    )
+      return;
+    act("manage", { op, target, room });
+    close();
+  };
+  return (
+    <div
+      className="shade management"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <section role="dialog" aria-label="群管理">
+        <header>
+          <ShieldCheck size={20} />
+          {ip ? "成员管理" : "群管理"}
+          <button onClick={close} title="关闭">
+            <X size={18} />
+          </button>
+        </header>
+        {!s.managed ? (
+          <p>管理服务暂不可用，正在重连。</p>
+        ) : ip ? (
+          !p || own <= role ? (
+            <p>成员已离线或权限已更改。</p>
+          ) : (
+            <>
+              <h3>{p.name}</h3>
+              <p>
+                {p.ip}　/　{badge(role)}　/　{rooms[p.room]}
+              </p>
+              <div className="actions">
+                {rooms.map((name, i) => (
+                  <button
+                    key={i}
+                    disabled={i === p.room}
+                    onClick={() => command("move", i)}
+                  >
+                    {i ? "移至" + name : "移出语音房"}
+                  </button>
+                ))}
+              </div>
+              <div className="line" />
+              <button
+                className="wide"
+                onClick={() => command(member?.muted ? "release" : "mute")}
+              >
+                <MicOff />
+                {member?.muted ? "解除禁麦" : "全群禁麦"}
+              </button>
+              <button
+                className="wide"
+                onClick={() => command(role ? "revoke" : "grant")}
+              >
+                <ShieldCheck />
+                {role ? "撤销管理员" : "设为管理员"}
+              </button>
+              <button className="wide leave" onClick={() => command("kick")}>
+                <LogOut />
+                踢出群 · 3 分钟
+              </button>
+            </>
+          )
+        ) : (
+          <>
+            <p className="goldtext">
+              {badge(own)}　/　设备 #{s.access?.slot}　/　{s.ip}
+            </p>
+            {own > 0 && (
+              <p>
+                拖动队友昵称到左侧频道即可换房。点昵称旁的 •••
+                可以禁麦、踢出或授权。群主可以撤销管理员。
+              </p>
+            )}
+            {own < 2 && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!code.current) return;
+                  act("manage", {
+                    op: "claim",
+                    password: code.current.value.trim(),
+                  });
+                  code.current.value = "";
+                  close();
+                }}
+              >
+                <label>
+                  管理密码
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    ref={code}
+                    required
+                    maxLength={128}
+                    placeholder="与入群密码不同"
+                  />
+                </label>
+                <button className="gold wide" type="submit">
+                  验证并成为群主
+                </button>
+              </form>
+            )}
+            <p>权限与固定地址绑定此 Windows 用户保存的设备身份。</p>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
 function App() {
+  const [manage, inspect] = useState<string | null>(null);
   const [s, set] = useState(initial),
     [pane, open] = useState<Pane>(""),
     [inside, tab] = useState(false);
@@ -558,6 +733,31 @@ function App() {
           return { ...initial, status: "idle", cfg: x.cfg };
         if (op === "mic") return { ...x, muted: !x.muted };
         if (op === "deaf") return { ...x, muted: true, deaf: !x.deaf };
+        if (op === "manage" && x.access) {
+          const v = value as { op: string; target: number; room: number };
+          if (v.op === "move")
+            return {
+              ...x,
+              peers: x.peers.map((p) =>
+                slot(p) === v.target ? { ...p, room: v.room } : p,
+              ),
+            };
+          if (v.op === "kick")
+            return { ...x, peers: x.peers.filter((p) => slot(p) !== v.target) };
+          const roles = x.access.roles.filter((r) => r.slot !== v.target);
+          const before = x.access.roles.find((r) => r.slot === v.target);
+          roles.push({
+            slot: v.target,
+            role:
+              v.op === "grant"
+                ? 1
+                : v.op === "revoke"
+                  ? 0
+                  : (before?.role ?? 0),
+            muted: v.op === "mute" || (v.op !== "release" && !!before?.muted),
+          });
+          return { ...x, access: { ...x.access, roles } };
+        }
         if (op === "volume") {
           const v = value as { ip: string; value: number };
           return {
@@ -633,6 +833,7 @@ function App() {
   }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") inspect(null);
       if (e.key === "Escape" && pane) show("");
     };
     window.addEventListener("keydown", key);
@@ -657,19 +858,21 @@ function App() {
           stopping: "正在断开",
         } as Record<string, string>
       )[s.status];
-  const voiceState = s.deaf
-    ? "已关闭收听"
-    : s.muted
-      ? "麦克风已静音"
-      : s.levels.blocked
-        ? "丝瓜模式暂停"
-        : !s.levels.playing
-          ? "等待同房成员或设备"
-          : s.levels.talking
-            ? "正在说话"
-            : c.bindings[5]
-              ? "按住 " + label(c.bindings[5]) + " 说话"
-              : "麦克风已开";
+  const voiceState = s.access?.muted
+    ? "管理员已禁麦"
+    : s.deaf
+      ? "已关闭收听"
+      : s.muted
+        ? "麦克风已静音"
+        : s.levels.blocked
+          ? "丝瓜模式暂停"
+          : !s.levels.playing
+            ? "等待同房成员或设备"
+            : s.levels.talking
+              ? "正在说话"
+              : c.bindings[5]
+                ? "按住 " + label(c.bindings[5]) + " 说话"
+                : "麦克风已开";
   const Self = s.deaf
     ? HeadphoneOff
     : s.muted
@@ -682,8 +885,8 @@ function App() {
   const msg =
     err ||
     s.message ||
-    (s.status === "busy"
-      ? "请先退出 07 版，再重新启动。"
+    (online && !s.managed
+      ? "管理服务重连中，保留当前联机。"
       : s.status === "error"
         ? "联机进程不可用，请退出后重新启动。"
         : online && !s.hub
@@ -703,7 +906,7 @@ function App() {
           </div>
           <div>
             <h1>唠蒯</h1>
-            <small>LAOKUAI　/　08</small>
+            <small>LAOKUAI　/　09</small>
           </div>
         </div>
         <div className="side">
@@ -743,6 +946,29 @@ function App() {
                 <button
                   key={name}
                   disabled={!online}
+                  onDragOver={(e) => {
+                    if (
+                      s.managed &&
+                      s.access?.role &&
+                      e.dataTransfer.types.includes("application/x-laokuai")
+                    ) {
+                      e.preventDefault();
+                      e.currentTarget.classList.add("drop");
+                    }
+                  }}
+                  onDragLeave={(e) => e.currentTarget.classList.remove("drop")}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.currentTarget.classList.remove("drop");
+                    const ip = e.dataTransfer.getData("application/x-laokuai");
+                    const p = s.peers.find((x) => x.ip === ip);
+                    if (s.managed && s.access?.role && p && p.room !== i + 1)
+                      act("manage", {
+                        op: "move",
+                        target: slot(p),
+                        room: i + 1,
+                      });
+                  }}
                   className={"room " + (i + 1 === room ? "gold" : "")}
                   onClick={() => {
                     if (room !== i + 1) act("join", i + 1);
@@ -846,6 +1072,15 @@ function App() {
             </button>
           )}
           <div className="tools">
+            {online && (
+              <button
+                title="群管理 · 输入管理密码或查看权限"
+                onClick={() => inspect("")}
+              >
+                <ShieldCheck />
+                {s.access?.role ? badge(s.access.role) : "群管理"}
+              </button>
+            )}
             <button
               onClick={() => act("diagnostics")}
               title="仅复制联机状态与汇总，不含密码、地址或昵称"
@@ -904,6 +1139,8 @@ function App() {
               )}
               {list.map((p) => (
                 <Person
+                  s={s}
+                  inspect={inspect}
                   key={p.id + p.ip}
                   p={p}
                   room={room}
@@ -952,11 +1189,11 @@ function App() {
         <div className="split">
           <button
             className="gold"
-            disabled={!room || s.deaf}
+            disabled={!room || s.deaf || s.access?.muted}
             onClick={() => act("mic")}
           >
             {s.muted ? <Mic /> : <MicOff />}
-            {s.muted ? "开启麦克风" : "静音"}
+            {s.access?.muted ? "已禁麦" : s.muted ? "开启麦克风" : "静音"}
           </button>
           <button
             className="gold arrow"
@@ -988,6 +1225,9 @@ function App() {
           退出语音
         </button>
       </footer>
+      {manage !== null && online && (
+        <Management s={s} ip={manage} act={act} close={() => inspect(null)} />
+      )}
       {pane && (
         <Settings
           key={pane}

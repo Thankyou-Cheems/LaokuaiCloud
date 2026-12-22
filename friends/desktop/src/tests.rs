@@ -1,10 +1,5 @@
 use crate::session::*;
-use std::{
-    net::Ipv4Addr,
-    process::Command,
-    thread,
-    time::{Duration, Instant},
-};
+use std::{net::Ipv4Addr, thread, time::Duration};
 fn addr(n: u8) -> Ipv4Addr {
     Ipv4Addr::new(127, 0, 0, n)
 }
@@ -120,56 +115,4 @@ fn routes_and_room_boundaries() {
     replacement.id = "new".into();
     x.routes(vec![replacement], 110);
     assert!(x.members().is_empty());
-}
-#[test]
-fn legacy_voice_roundtrip() {
-    use base64::{engine::general_purpose::STANDARD, Engine};
-    use std::io::Write;
-    let exe =
-        std::env::var("LK_LEGACY_PROBE").expect("set LK_LEGACY_PROBE to the built local harness");
-    let mut core = Session::bind(addr(232), "新版队友".into()).unwrap();
-    core.routes(vec![peer(231)], 0);
-    core.join(1);
-    core.room.mute(false);
-    let mut decoder = Command::new(std::path::Path::new(&exe).with_file_name("LaokuaiWindows.exe"))
-        .arg("--wire-check")
-        .stdin(std::process::Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut child = Command::new(exe).spawn().unwrap();
-    let start = Instant::now();
-    let mut packets = 0;
-    let mut next = 0;
-    loop {
-        let now = start.elapsed().as_millis() as u64;
-        if now >= next {
-            core.pulse(now, true);
-            next = now + 75;
-        }
-        let mut frames = vec![];
-        core.drain(now, |f| frames.push(f));
-        for frame in frames {
-            writeln!(
-                decoder.stdin.as_mut().unwrap(),
-                "{}",
-                STANDARD.encode(&frame.payload)
-            )
-            .unwrap();
-            core.speak(core.room.epoch, &frame.payload);
-            packets += 1;
-        }
-        if let Some(status) = child.try_wait().unwrap() {
-            assert!(status.success(), "07 decoder, heartbeat or name mismatch");
-            break;
-        }
-        if now > 8000 {
-            let _ = child.kill();
-            let _ = child.wait();
-            panic!("07 interop timeout")
-        }
-        pause();
-    }
-    assert!(decoder.wait().unwrap().success(), "08 worker decoder");
-    assert!(packets >= 6);
-    assert_eq!(core.peers[&addr(231)].name, "旧版队友");
 }

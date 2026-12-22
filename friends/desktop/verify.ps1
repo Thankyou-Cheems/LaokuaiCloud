@@ -13,8 +13,8 @@ function Invoke-PackageCheck([string]$Name,[string[]]$Arguments,[string]$Marker)
     Write-Output "$Marker OK"
 }
 Invoke-PackageCheck 'Laokuai' @('--smoke') 'smoke-ok.txt'
-Invoke-PackageCheck 'LaokuaiWindows' @('--audio-check') 'audio-check.txt'
+Invoke-PackageCheck 'Laokuai' @('--audio-check') 'audio-check.txt'
 if($EasyTier){
     $archive=(Resolve-Path -LiteralPath $EasyTier).Path
-    Invoke-PackageCheck 'LaokuaiWindows' @('--prepare',('"' + $archive + '"')) 'easytier-core.exe'
+    Invoke-PackageCheck 'Laokuai' @('--prepare',('"' + $archive + '"')) 'easytier-core.exe'
 }

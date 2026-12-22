@@ -50,6 +50,8 @@ struct Engine {
     session: Option<Session>,
     saved: bool,
     hub: bool,
+    access: Value,
+    control_seen: Option<u64>,
     ports: Value,
     levels: Value,
     audio_at: u64,
@@ -80,6 +82,8 @@ impl Engine {
             session: None,
             saved: false,
             hub: false,
+            access: Value::Null,
+            control_seen: None,
             ports: json!([]),
             levels: json!({}),
             audio_at: 0,
@@ -187,6 +191,11 @@ impl Engine {
     }
     fn action(&mut self, op: &str, v: Value) {
         match op {
+            "manage" if self.status == "online" => {
+                if !self.net.send(json!({"op":"manage","cmd":v})) {
+                    self.info("管理服务忙，请重试。")
+                }
+            }
             #[cfg(test)]
             "interrupt-audio" => {
                 self.session.as_mut().unwrap().room.mute(false);
@@ -213,6 +222,10 @@ impl Engine {
                     return;
                 }
                 if op == "mic" {
+                    if self.access["muted"] == true {
+                        self.info("管理员已禁麦。");
+                        return;
+                    }
                     if x.room.deaf {
                         return;
                     }
@@ -292,7 +305,7 @@ impl Engine {
             }
             "copy" => self.address(s(&v["ip"]), v["dns"] == true),
             "diagnostics" => {
-                let mut log = String::from("唠蒯 08 / EasyTier 2.7.1\r\n");
+                let mut log = String::from("唠蒯 09 / EasyTier 2.7.1\r\n");
                 for l in &self.trace {
                     log.push_str(l);
                     log.push_str("\r\n")
@@ -335,9 +348,26 @@ impl Engine {
     }
     fn network_event(&mut self, v: Value) {
         match s(&v["kind"]) {
-            "busy" => {
-                self.status = "busy";
-                self.info("请先退出已运行的唠蒯 07。");
+            "blocked" => {
+                self.reset();
+                self.status = "stopping";
+                self.info(s(&v["text"]));
+            }
+            "managementLost" => self.control_seen = None,
+            "management" => {
+                let state = &v["state"];
+                self.control_seen = Some(self.now);
+                let before = self.access["muted"] == true;
+                self.access = json!({"slot":state["slot"],"role":state["role"],"muted":state["muted"],"roles":state["roles"]});
+                if let Some(room) = state["move"]["room"].as_u64().filter(|v| *v <= 3) {
+                    self.join(room as u8);
+                    self.mute("管理员已调整你的语音频道，麦克风已静音。");
+                }
+                if state["muted"] == true {
+                    self.mute(if before { "" } else { "管理员已禁麦。" });
+                } else if before {
+                    self.info("禁麦已解除，请手动开麦。")
+                }
             }
             "profile" => {
                 let Ok(cfg) = serde_json::from_value::<Config>(v["cfg"].clone()) else {
@@ -358,6 +388,8 @@ impl Engine {
             }
             "stopped" => {
                 self.reset();
+                self.access = Value::Null;
+                self.control_seen = None;
                 self.status = "idle";
                 self.saved = v["saved"] == true;
                 self.info(s(&v["text"]));
@@ -501,7 +533,7 @@ impl Engine {
             .filter(|p| p.online())
             .map(|p| p.view(self.now))
             .collect();
-        json!({"cfg":self.cfg,"ports":self.ports,"status":self.status,"saved":self.saved,"hub":self.hub,
+        json!({"access":self.access,"managed":self.control_seen.is_some_and(|t|self.now.saturating_sub(t)<8500),"cfg":self.cfg,"ports":self.ports,"status":self.status,"saved":self.saved,"hub":self.hub,
       "ip":x.map(|x|x.ip),"peers":peers,"room":r.map_or(0,|r|r.id),"muted":r.is_none_or(|r|r.muted),"deaf":r.is_some_and(|r|r.deaf),
       "levels":self.levels,"message":if self.now<self.expires{&self.notice}else{""},"audio":self.audio.is_some()&&self.now<self.audio_at+3000})
     }
@@ -623,8 +655,31 @@ impl Engine {
 
 #[cfg(test)]
 #[test]
+fn moderator_boundaries() {
+    let mut e = Engine::new("--standby").unwrap();
+    e.status = "online";
+    let mut x = Session::bind("127.0.0.226".parse().unwrap(), "验证".into()).unwrap();
+    x.join(1);
+    x.room.mute(false);
+    e.session = Some(x);
+    let update = |locked: bool, mv: Value| json!({"kind":"management","state":{"role":0,"slot":19,"muted":locked,"roles":[],"move":mv}});
+    e.network_event(update(true, Value::Null));
+    assert_eq!(e.snapshot()["muted"], true);
+    e.network_event(update(true, json!({"room":3})));
+    e.action("mic", Value::Null);
+    assert_eq!(e.snapshot()["room"], 3);
+    assert!(e.notice.contains("禁麦"));
+    e.network_event(update(false, Value::Null));
+    assert_eq!(e.snapshot()["muted"], true);
+    e.network_event(json!({"kind":"blocked","text":"removed"}));
+    assert!(e.session.is_none());
+    assert_eq!(e.status, "stopping");
+}
+
+#[cfg(test)]
+#[test]
 fn audio_recovery_keeps_session_muted() {
-    let mut engine = Engine::new("--wire-check").unwrap();
+    let mut engine = Engine::new("--standby").unwrap();
     engine.status = "online";
     engine.poll_at = u64::MAX;
     let mut session = Session::bind("127.0.0.225".parse().unwrap(), "恢复测试".into()).unwrap();

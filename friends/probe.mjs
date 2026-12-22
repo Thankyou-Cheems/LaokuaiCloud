@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import dgram from 'node:dgram';
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
-const root=resolve(import.meta.dirname,'../.local/friends');
+const root=resolve(import.meta.dirname,'../.local/dist271/easytier-windows-x86_64');
 const bench=process.argv.includes('--bench');
 const direct=process.argv.includes('--direct');
 const secret=process.env.LK_TEST_SECRET || randomBytes(18).toString('hex');
@@ -14,10 +14,9 @@ function start(i,key=secret,peer){
  const rpc=29131+i;
  const args=['--bind-device','false','--secure-mode','true','--console-log-level','warn','--no-tun','--network-name',i?foreign:'lk-bootstrap','--hostname','LK-Probe-'+i,'--instance-name','LK-Probe-'+i,'--rpc-portal','127.0.0.1:'+rpc,'--disable-p2p','true','--stun-servers','--listeners','udp://127.0.0.1:'+(29031+i)];
  if(i)args.splice(-2,2,'--default-protocol','udp','--listeners','udp://127.0.0.1:0','--lazy-p2p','false');
- if(i)args.push('--private-mode','true','--dhcp','10.203.217.0/24','--dev-name','Laokuai-Friends','--peers',peer||endpoint||'udp://127.0.0.1:29031','--disable-relay-data','true');
+ if(i)args.push('--private-mode','true','--ipv4','10.203.217.'+(210+i)+'/24','--dev-name','Laokuai-Friends','--peers',peer||endpoint||'udp://127.0.0.1:29031','--disable-relay-data','true');
  else args.push('--private-mode','true','--relay-network-whitelist',foreign,'--foreign-relay-bps-limit','375000','--instance-recv-bps-limit','375000');
  if((bench||direct)&&i){
-   args.splice(args.indexOf('--dhcp'),2,'--ipv4','10.203.217.'+(210+i)+'/24');
    if(i===1)args.push('--port-forward','udp://127.0.0.1:29601/10.203.217.212:29602');
  }
  const child=spawn(resolve(root,'easytier-core.exe'),args,{cwd:root,env:{...process.env,ET_NETWORK_SECRET:key},windowsHide:true,stdio:['ignore','ignore','pipe']});
@@ -49,7 +48,6 @@ try{
   if(k===0)console.log('latency, loss',x.map(p=>[p.lat_ms,p.loss_rate]));
   if(k%5===0)console.log('peer counts',x.length,y.length,z.length,x.map(p=>[p.hostname,p.ipv4,p.cost]));
   if(match(x,212)&&match(y,211)&&k>=4){
-    if(!endpoint&&!direct)execFileSync(resolve(root,'Laokuai.exe'),['--test-routes'],{cwd:root,windowsHide:true,timeout:9000});
     assert.ok(z.length===1&&z[0].cost==='Local','wrong password not isolated');
     console.log('Passed:',direct?'UDP direct':'forced relay','on two clients and wrong password isolated',endpoint?'cloud':'local');
     ok=true;break;

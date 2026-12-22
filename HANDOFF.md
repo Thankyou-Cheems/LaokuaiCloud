@@ -1,6 +1,6 @@
-# 好友联机预发布版 08
+# 好友联机预发布版 09
 
-当前 Windows 入口见 [friends/desktop](friends/desktop/README.md)。原 07 客户端作为回退，沿用现有节点、群密码和 EasyTier 2.7.1。跨家庭网络、实体音频设备、真实游戏长局待测。
+Windows 客户端见 [friends/desktop](friends/desktop/README.md)。身份、固定地址与管理服务见 [friends/control](friends/control/README.md)。现有节点沿用 EasyTier 2.7.1。跨家庭网络、实体音频设备和真实游戏长局待测。以下记录用于追溯。
 
 ## 好友联机测试版 07
 

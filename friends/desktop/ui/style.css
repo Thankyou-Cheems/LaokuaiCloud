@@ -787,3 +787,88 @@ fieldset p {
     font-size: 11px;
   }
 }
+.identity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+.identity .name {
+  flex: 1;
+  overflow: hidden;
+  margin: 0;
+  gap: 6px;
+}
+.identity .name svg {
+  flex: none;
+}
+.identity .name[draggable="true"] {
+  cursor: grab;
+}
+.identity .name[draggable="true"]:active {
+  cursor: grabbing;
+}
+.identity .moderate {
+  background: none;
+  font-size: 11px;
+  padding: 3px 6px;
+  letter-spacing: 1px;
+  color: #56664f;
+}
+.identity .moderate:hover {
+  background: #ffcf00;
+  color: #252b21;
+}
+.room.drop {
+  outline: 2px dashed #ffcf00;
+  outline-offset: 2px;
+}
+.room > * {
+  pointer-events: none;
+}
+.management {
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  z-index: 6;
+}
+.management section {
+  width: 336px;
+}
+.management .actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.management h3 {
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+}
+.management .wide {
+  margin-top: 7px;
+}
+.management form {
+  margin: 0;
+}
+.management button.leave {
+  background: #76372c;
+  color: #fff;
+}
+.management .wide svg {
+  width: 17px;
+}
+.tools button {
+  white-space: nowrap;
+}
+@media (max-width: 990px) {
+  .tools {
+    gap: 5px;
+  }
+  .tools button {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  nav {
+    gap: 12px;
+  }
+}

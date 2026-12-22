@@ -1,5 +1,10 @@
 #![windows_subsystem = "windows"]
+mod audio;
+mod control;
 mod engine;
+mod native;
+mod network;
+mod platform;
 mod session;
 #[cfg(test)]
 mod tests;
@@ -45,6 +50,9 @@ fn show(app: &tauri::AppHandle) {
     }
 }
 fn main() {
+    if let Some(result) = native::dispatch() {
+        std::process::exit(result);
+    }
     let smoke = std::env::args().nth(1).as_deref() == Some("--smoke");
     let mut builder = tauri::Builder::default();
     if !smoke {

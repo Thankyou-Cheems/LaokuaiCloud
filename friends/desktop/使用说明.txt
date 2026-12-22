@@ -1,8 +1,14 @@
-唠蒯    好友联机测试版 08
-Windows x64 · WebView2 Runtime · .NET Framework 4.8
+唠蒯    好友联机测试版 09
+Windows x64 · WebView2 Runtime
 
-这是 Rust 迁移预发布版。请先在托盘彻底退出旧版，解压到新文件夹，保留 07 以便回退。
-只运行 Laokuai.exe。LaokuaiWindows.exe 是随主程序启动的音频和联机助手。两版共用本机已保存的设置和群密码。
+解压到新文件夹，运行 Laokuai.exe。任务管理器会显示多个同名进程，分别负责窗口、音频和游戏网络。
+09 首次登录请重新输入群密码。设备身份保存在当前 Windows 用户的本地配置中，改昵称、重启和换解压目录时保持原身份和虚拟 IP。请勿复制、清除或共享配置。
+联机前需要通过群管理服务登记固定 IP。管理服务暂时不可用时无法开始新连接，已在进行的联机继续运行。
+
+加入后点右上角「群管理」，输入单独的管理密码即可成为群主。请勿把管理密码分发给普通群友。
+群主和管理员可拖动成员昵称到左侧语音频道，或点昵称旁的 ••• 进行管理。换房自动静音。禁麦后本人无法开麦，解除禁麦后本人需手动开麦。
+群主和管理员都可任命普通成员为管理员。管理员不能管理其他管理员或群主。群主可以撤销管理员。
+踢出会断开该设备的游戏和语音，3 分钟后可重连。限制由唠蒯客户端执行，依赖管理服务可用。只适用于可信好友，不等同于撤销共享群密码。
 
 如果自动连接后一直显示未连到群节点，请点「断开游戏网络」，再输入群主新提供的密码。
 
@@ -39,9 +45,7 @@ P2P 表示直连。延迟和丢包来自语音端口最近 20 次探测，不等
 左键好友昵称复制虚拟 IP，右键核对并复制域名。右键自己的游戏 IP 可复制本机域名。以 qingzhu 为例，域名是 qingzhu.lk.home.arpa。域名有重名、解析未生效或不一致时会改为复制当前 IP。部分游戏只接受 IP。
 中继带宽由全群共享，拥塞时可能丢包。掉线时记下时间、游戏、双方显示直连还是中继，以及开麦人数。
 
-音频库为 NAudio 1.10.0、Concentus 1.1.7 和 SpeexDSP 1.2.1，许可声明见同包文本。
-https://www.nuget.org/packages/NAudio/1.10.0
-https://www.nuget.org/packages/Concentus/1.1.7
+音频使用 WASAPI、CPAL、Opus 和 SpeexDSP。许可声明见同包文本。
 EasyTier 为单独获取的第三方程序，来源及对应源码见 https://github.com/EasyTier/EasyTier/releases/tag/v2.7.1
 
-其他依赖见 THIRD-PARTY.txt。对应源码 https://github.com/Thankyou-Cheems/LaokuaiCloud/tree/v0.1.0-friends.8/friends
+其他依赖见 THIRD-PARTY.txt。对应源码 https://github.com/Thankyou-Cheems/LaokuaiCloud/tree/v0.1.0-friends.9/friends

@@ -1,33 +1,29 @@
-# 唠蒯 08 · Windows x64 预发布版
+# 唠蒯 09 · Windows x64
 
-[使用说明](使用说明.txt) · [07 与共用网络配置](../README.md)
+[使用说明](使用说明.txt) · [群管理](../control/README.md) · [节点部署](../README.md)
 
-游戏可以单独连接。进出语音房、关闭收听和重载界面都不要求重建游戏网络。两版用同一 Windows 用户配置、虚拟网卡和 UDP 39177 端口。升级或回退前，请从托盘彻底退出当前版本，另一版解压到独立目录。
+## 进程与数据
 
-## 进程分工
+- Laokuai.exe 是统一的 Rust 入口。主进程使用 Tauri 2 和 React，负责托盘、命令、房间状态和 UDP 传输。界面只读状态快照和提交操作。可从托盘重新加载界面。
+- src/native.rs 按启动参数区分音频、Windows 联机和提权助手。进程间使用匿名管道和有界队列。音频中断后客户端静音并尝试重启音频，游戏连接继续保留。退出主程序会停止联机。
+- src/audio 通过 CPAL 调用 WASAPI。输入按需开启，转为 48 kHz 单声道，20 毫秒一帧。Rust 负责音量门限、丝瓜模式、试麦回听、按成员维护抖动缓冲和动态增益、限峰与混音。Opus 和 SpeexDSP 静态链接。有中继收听者时目标码率由 24 降到 16 kbps。设备名和快捷键保存在当前用户设置里。
+- src/network.rs 校验固定版本的 EasyTier，使用独立提权助手创建虚拟网卡。src/platform.rs 封装 Windows API。配置保存在 %LOCALAPPDATA%/LaokuaiFriends/native/profile，由当前用户的 DPAPI 保护。不要跨电脑复制或公开该文件。忘记群密码不清除设备身份。首次使用 09 需要重新输入群密码。
+- src/control.rs 通过 HTTPS 联系管理服务。默认使用 rustls。匿名探测无法完成时会尝试 Windows 自带的 curl.exe，仍校验证书，敏感请求通过标准输入传递。身份、权限和地址由群管理服务维护，语音不经过该服务。管理服务不可用时新登录受阻，已有会话保留。独立 EasyTier 客户端不受群管理限制。
 
-- Laokuai.exe 使用 Tauri 2 托管 React 和 TypeScript 界面。Rust 管理托盘、命令和状态快照。界面不收发媒体。界面异常时可从托盘选择「重新加载界面，保留联机」。
-- src/engine.rs 串行处理房间切换、静音和设备事件。src/session.rs 维护 LK v1 UDP 会话、心跳、丢包和语音转发。只绑定指定的虚拟 IP，按 EasyTier 路由表和同房状态收发。媒体由各成员编码和混音。存在中继收听者时目标码率从 24 降至 16 kbps。全群共享节点带宽，拥塞仍会影响游戏。
-- src/worker.rs 使用有界队列和匿名管道连接两个 LaokuaiWindows.exe 进程。网络进程处理 Windows 当前用户的 DPAPI 存储、运行文件校验、EasyTier 启停和路由查询。联机时仍需通过 Windows 授权，沿用 07 的独立提权助手。已保存的密码不会回传给界面。
-- 音频进程复用 C# 的 NAudio、Concentus 和 SpeexDSP 处理。按成员解码、缓冲、均衡和混音。音频进程退出或超过 6 秒没有状态时，Rust 将本机静音并尝试重启音频。恢复后手动开麦。音频与游戏网络分离不保证故障时完全不断线。主进程或网络助手退出仍会影响联机。
-- 客户端不需要控制台账号，未改动服务器。仍需在私人电脑验证实际授权、虚拟网卡、MagicDNS、异地直连和中继。不要在不可信网络开启搜房辅助。
+## 构建
 
-## 构建和检查
+从仓库根目录运行。需要 PowerShell 7.4+、VS 2022 的 MSVC 与 Windows SDK、CMake、WebView2、Node.js 22.16+、npm 和稳定版 Rust x86_64-pc-windows-msvc。构建脚本用 SHA-256 校验 SpeexDSP 源码。Cargo.lock 和 package-lock.json 固定依赖。
 
-从仓库根目录运行。准备 PowerShell 7.4+、VS 2022 Community 的 MSVC 与 Roslyn、Windows SDK、.NET Framework 4.8 开发包、WebView2、Node.js 22.16+、npm 和稳定版 Rust 的 x86_64-pc-windows-msvc 工具链。依赖版本见 Cargo.lock 和 package-lock.json。
-
-```powershell
-./friends/prepare.ps1
+~~~powershell
 ./friends/desktop/package.ps1
-./friends/desktop/verify.ps1 -Zip .local/Laokuai-Friends-08-win-x64.zip -EasyTier .local/dist271/easytier-windows-x86_64-v2.7.1.zip
-```
+./friends/prepare.ps1
+./friends/desktop/verify.ps1 -Zip .local/Laokuai-Friends-09-win-x64.zip -EasyTier .local/dist271/easytier-windows-x86_64-v2.7.1.zip
+~~~
 
-package.ps1 会重建共用依赖与 Windows 助手，先编译界面，再运行 Rust 测试和正式构建。LegacyProbe.exe 只用于与 07 源码互通的回环测试。发布包按白名单生成，不包含测试探针、EasyTier、凭据或个人配置。额外许可证文本取自 [alloc-stdlib 上游](https://github.com/dropbox/rust-alloc-no-stdlib/blob/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE)、[webview2-rs 上游](https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE) 和 MPL 2.0 标准文本（selectors）。完整依赖索引在包内 THIRD-PARTY.txt。
+package.ps1 会执行群管理测试、界面构建、Rust 构建与测试，按白名单打包并解压自检。verify.ps1 使用隔离配置启动隐藏窗口和真实音频进程，验证界面重载、配置往返和合成音频。指定 -EasyTier 时额外校验并提取运行文件。不会启动真实组网。手动运行 Rust 测试时将 LK_TEST_BINARY 指向同一源码构建的 Laokuai.exe。
 
-verify.ps1 对本地可信构建做校验，使用新目录解压。--smoke 启动隐藏窗口、真实音频进程和隔离的配置助手。使用模拟配置，验证设置往返、界面重载和状态恢复。--audio-check 使用合成信号。可选的 -EasyTier 只校验并提取指定的官方压缩包。以上步骤不会启动真实组网。
+## 实机验收
 
-## 家庭网络验收
+两台私人电脑分别登录，在右上角「群管理」核对各自编号和地址。退出后重新登录，确认身份、权限和地址不变。先验证游戏，再开麦。试拖动换房、全群禁麦和解除禁麦，确认不会自动开麦，再测试设备拔插和托盘恢复。踢出会打断游戏，留到对局后测，确认该设备 3 分钟内不能重连。最后扩到 7–12 人。遇到问题双方保留复制诊断和发生时间。
 
-1. 两台电脑分别用 07 和 08。先只联机，记下路由和延迟，进入原先容易掉线的游戏。
-2. 保持同一局，依次试同房开麦、换房、关闭收听、重载界面和重新插入耳机。观察游戏是否掉线，换房和音频故障后是否保持静音。
-3. 两人稳定后再增至 7–12 人。遇到问题双方点「复制诊断」，附上时间、游戏名、同时开麦人数和直连或中继状态。不要附群密码或整个运行目录。
+许可证和来源见发布包中的 THIRD-PARTY.txt 与 SpeexDSP.txt。EasyTier 2.7.1 在用户确认后单独获取，不在包内。补充声明分别来自 [alloc-stdlib](https://github.com/dropbox/rust-alloc-no-stdlib/blob/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE)、[webview2-rs](https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE)、[dasp_sample](https://github.com/RustAudio/dasp/blob/97c3bb9b2363c0b46ac1633858bf1054fd02a980/LICENSE-MIT) 和 selectors 使用的 MPL 2.0 标准文本。

@@ -33,7 +33,10 @@ export type Peer = {
   loss: number | null;
   stale: boolean;
 };
+export type MemberRole = { slot: number; role: number; muted: boolean };
 export type Snapshot = {
+  managed?: boolean;
+  access?: (MemberRole & { roles: MemberRole[] }) | null;
   smoke?: boolean;
   cfg: Config;
   status: string;

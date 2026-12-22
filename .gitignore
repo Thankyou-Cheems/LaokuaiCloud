@@ -33,3 +33,6 @@ __pycache__/
 /friends/desktop/gen/
 /friends/desktop/icons/
 /friends/desktop/node_modules/
+/friends/control/data/
+**/admin-password.txt
+**/keys09.json

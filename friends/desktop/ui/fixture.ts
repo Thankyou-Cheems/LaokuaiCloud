@@ -31,6 +31,16 @@ export function fixture(): Snapshot {
   }));
   return {
     ...initial,
+    managed: true,
+    access: {
+      role: 2,
+      slot: 21,
+      muted: false,
+      roles: [
+        { slot: 23, role: 1, muted: false },
+        { slot: 27, role: 0, muted: true },
+      ],
+    },
     cfg: { ...initial.cfg, nick: "青竹", device: "qingzhu" },
     status: "online",
     levels: { playing: true },

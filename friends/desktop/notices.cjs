@@ -17,7 +17,7 @@ const packages = JSON.parse(
   ),
 ).packages;
 const blocks = new Map();
-const lines = ["Laokuai Friends 08 | Rust and WebView components", ""];
+const lines = ["Laokuai Friends 09 | Rust and WebView components", ""];
 function notice(pkg, folder, url) {
   const names = fs
     .readdirSync(folder)
@@ -47,7 +47,7 @@ function notice(pkg, folder, url) {
 for (const p of packages.filter((p) => p.source)) {
   const family = p.name.startsWith("webview2-com")
     ? "webview2"
-    : { "alloc-stdlib": "alloc", selectors: "selectors" }[p.name];
+    : { "dasp_sample":"dasp", "alloc-stdlib": "alloc", selectors: "selectors" }[p.name];
   notice(
     p,
     family ? path.join("licenses", family) : path.dirname(p.manifest_path),

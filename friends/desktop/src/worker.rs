@@ -16,12 +16,13 @@ pub struct Worker {
 }
 impl Worker {
     pub fn spawn(kind: &str) -> std::io::Result<Self> {
-        #[cfg(not(test))]
         let exe = env::current_exe()?;
-        #[cfg(test)]
-        let exe = std::path::PathBuf::from(env::var_os("LK_LEGACY_PROBE").unwrap());
         let dir = exe.parent().unwrap().to_owned();
-        let mut child = Command::new(dir.join("LaokuaiWindows.exe"))
+        #[cfg(test)]
+        let exe = std::path::PathBuf::from(
+            env::var_os("LK_TEST_BINARY").expect("set LK_TEST_BINARY to release executable"),
+        );
+        let mut child = Command::new(exe)
             .arg(kind)
             .current_dir(dir)
             .creation_flags(0x08000000)
