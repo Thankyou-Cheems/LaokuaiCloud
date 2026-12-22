@@ -17,8 +17,8 @@ const packages = JSON.parse(
   ),
 ).packages;
 const blocks = new Map();
-const lines = ["Laokuai Friends 09 | Rust and WebView components", ""];
-function notice(pkg, folder, url) {
+const lines = ["Laokuai Friends 10 | Rust and WebView components", ""];
+function notice(pkg, folder, url, requireFile = true) {
   const names = fs
     .readdirSync(folder)
     .filter((name) =>
@@ -42,12 +42,15 @@ function notice(pkg, folder, url) {
       refs.map((n) => "[" + n + "]").join(" "),
     ].join(" "),
   );
-  if (!refs.length) throw Error("Missing notice for " + pkg.name);
+  if (requireFile && !refs.length)
+    throw Error("Missing notice for " + pkg.name);
 }
 for (const p of packages.filter((p) => p.source)) {
   const family = p.name.startsWith("webview2-com")
     ? "webview2"
-    : { "dasp_sample":"dasp", "alloc-stdlib": "alloc", selectors: "selectors" }[p.name];
+    : { dasp_sample: "dasp", "alloc-stdlib": "alloc", selectors: "selectors" }[
+        p.name
+      ];
   notice(
     p,
     family ? path.join("licenses", family) : path.dirname(p.manifest_path),
@@ -67,6 +70,35 @@ for (const name of [
     dir,
     "https://www.npmjs.com/package/" + name,
   );
+}
+const registry = path.join(
+  process.env.CARGO_HOME || path.join(require("node:os").homedir(), ".cargo"),
+  "registry",
+  "src",
+);
+const roots = fs
+  .readdirSync(registry)
+  .filter((d) => d.startsWith("index.crates.io-"));
+const deps = fs.readFileSync(
+  path.join(path.dirname(process.argv[2]), "EasyTier-dependencies.txt"),
+  "utf8",
+);
+lines.push("", "EasyTier 2.7.1 | Additional crates.io dependencies", "");
+for (const line of deps.split(/\r?\n/)) {
+  const match = /^(\S+) v(\S+) ([^(].*)$/.exec(line);
+  if (!match) continue;
+  const [, name, version, license] = match;
+  if (packages.some((p) => p.name === name && p.version === version)) continue;
+  const dir = roots
+    .map((root) => path.join(registry, root, name + "-" + version))
+    .find((d) => fs.existsSync(d));
+  if (dir)
+    notice(
+      { name, version, license },
+      dir,
+      "https://crates.io/crates/" + name + "/" + version,
+      false,
+    );
 }
 for (const [body, id] of blocks) lines.push("\n[" + id + "]", body);
 fs.writeFileSync(process.argv[2], lines.join("\n") + "\n");

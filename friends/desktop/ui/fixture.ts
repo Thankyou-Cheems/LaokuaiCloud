@@ -17,7 +17,8 @@ export function fixture(): Snapshot {
   const peers = names.map((name, i): Peer => ({
     name,
     room: i === 11 ? 2 : 1,
-    route: i === 1 ? 2 : 1,
+    route: i === 1 || i === 4 ? 2 : 1,
+    via: i === 1 ? "折耳" : null,
     id: String(i),
     ip: "10.203.217." + (22 + i),
     host: "lk-" + (22 + i),
@@ -31,6 +32,15 @@ export function fixture(): Snapshot {
   }));
   return {
     ...initial,
+    relay: {
+      ready: true,
+      active: 2,
+      kbps: 219,
+      packets: 840,
+      sent: 40,
+      limited: 0,
+      cooldown: 0,
+    },
     managed: true,
     access: {
       role: 2,

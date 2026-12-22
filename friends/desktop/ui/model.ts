@@ -5,6 +5,8 @@ export type Config = {
   device: string;
   input: string;
   output: string;
+  assist: boolean;
+  upload: number;
   magic: boolean;
   remember: boolean;
   broadcast: boolean;
@@ -24,6 +26,7 @@ export type Peer = {
   host: string;
   id: string;
   route: number;
+  via?: string | null;
   flags: number;
   room: number;
   volume: number;
@@ -35,6 +38,15 @@ export type Peer = {
 };
 export type MemberRole = { slot: number; role: number; muted: boolean };
 export type Snapshot = {
+  relay?: {
+    ready: boolean;
+    active: number;
+    kbps: number;
+    packets: number;
+    sent: number;
+    limited: number;
+    cooldown: number;
+  } | null;
   managed?: boolean;
   access?: (MemberRole & { roles: MemberRole[] }) | null;
   smoke?: boolean;
@@ -64,6 +76,8 @@ export const initial: Snapshot = {
     device: "",
     input: "",
     output: "",
+    assist: true,
+    upload: 2048,
     magic: false,
     remember: true,
     broadcast: false,

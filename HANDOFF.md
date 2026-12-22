@@ -1,6 +1,6 @@
-# 好友联机预发布版 09
+# 好友联机预发布版 10
 
-Windows 客户端见 [friends/desktop](friends/desktop/README.md)。身份、固定地址与管理服务见 [friends/control](friends/control/README.md)。现有节点沿用 EasyTier 2.7.1。跨家庭网络、实体音频设备和真实游戏长局待测。以下记录用于追溯。
+Windows 客户端见 [friends/desktop](friends/desktop/README.md)。身份、固定地址与管理服务见 [friends/control](friends/control/README.md)。现有节点沿用 EasyTier 2.7.1。客户端内置[同房转发修改版](friends/et/README.md)，禁止使用系统已有核心代替。跨家庭网络、实体音频设备和真实游戏长局待测。以下记录用于追溯。
 
 ## 好友联机测试版 07
 

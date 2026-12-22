@@ -12,7 +12,7 @@ use windows_sys::Win32::{
     Networking::WinSock::*,
     Security::Cryptography::*,
     System::{Console::*, DataExchange::*, Memory::*, Registry::*, Threading::*},
-    UI::{Controls::Dialogs::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
+    UI::{Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
 };
 pub fn wide(v: impl AsRef<OsStr>) -> Vec<u16> {
     v.as_ref().encode_wide().chain([0]).collect()
@@ -273,31 +273,6 @@ pub fn copy(s: &str) -> bool {
         }
         DestroyWindow(window);
         ok
-    }
-}
-pub fn choose() -> Option<PathBuf> {
-    unsafe {
-        let filter = wide("EasyTier 2.7.1\0*.zip\0");
-        let mut path = vec![0u16; 32768];
-        let mut f = OPENFILENAMEW {
-            lStructSize: size_of::<OPENFILENAMEW>() as u32,
-            lpstrFile: path.as_mut_ptr(),
-            nMaxFile: path.len() as u32,
-            lpstrFilter: filter.as_ptr(),
-            Flags: OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR,
-            ..Default::default()
-        };
-        if GetOpenFileNameW(&mut f) == 0 {
-            return None;
-        }
-        Some(PathBuf::from(
-            String::from_utf16(&path[..path.iter().position(|&x| x == 0)?]).ok()?,
-        ))
-    }
-}
-pub fn download_prompt() -> i32 {
-    unsafe {
-        MessageBoxW(null_mut(),wide("需要 EasyTier 2.7.1。是否从 GitHub 下载并校验？选择“否”可导入官方 Windows x86_64 压缩包。").as_ptr(),wide("唠蒯 · 准备游戏网络").as_ptr(),MB_YESNOCANCEL|MB_SETFOREGROUND)
     }
 }
 pub fn scoped() -> bool {

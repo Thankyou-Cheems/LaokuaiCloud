@@ -146,14 +146,17 @@ function Person({
       </span>
       <div
         className={"quality " + metric}
-        title="语音端口往返时延与最近 20 次探测丢包率"
+        title={
+          (p.via ? "发往此人经 " + p.via + " 转发 · " : "") +
+          "语音端口往返时延与最近 20 次探测丢包率"
+        }
       >
         <i>
           {[1, 2, 3, 4].map((n) => (
             <em key={n} style={{ height: n * 3 + 2 }} />
           ))}
         </i>
-        <b>{["未知", "P2P", "中继"][p.route]}</b>
+        <b>{p.via ? "队友" : ["未知", "P2P", "中继"][p.route]}</b>
         <span>
           {p.ms != null ? p.ms + " ms" : p.loss != null ? "无回包" : "测速中"}
         </span>
@@ -397,6 +400,57 @@ function Settings({
             </Switch>
             <p>收进托盘后联机、语音和麦克风保持原状态。</p>
             <div className="line" />
+            <Switch
+              value={c.assist}
+              onChange={(assist) => act("config", { assist })}
+            >
+              <Link /> 同房互助转发
+            </Switch>
+            <p>
+              仅在语音房内，为同房队友转发加密语音和虚拟局域网流量。优先直连，关闭后也不再借用队友线路。
+            </p>
+            {c.assist && (
+              <>
+                <label>
+                  转发上传上限 <span>{slider ?? c.upload} kbps</span>
+                </label>
+                <input
+                  aria-label="转发上传上限"
+                  type="range"
+                  min={256}
+                  max={8192}
+                  step={256}
+                  value={slider ?? c.upload}
+                  onChange={(e) => {
+                    setSlider(e.target.valueAsNumber);
+                    if (!e.target.matches(":active"))
+                      act("config", { upload: e.target.valueAsNumber });
+                  }}
+                  onPointerUp={(e) => {
+                    act("config", { upload: e.currentTarget.valueAsNumber });
+                    setSlider(null);
+                  }}
+                  onPointerCancel={() => setSlider(null)}
+                  onBlur={() => setSlider(null)}
+                />
+                <p className="goldtext">
+                  {!online
+                    ? "联机后生效"
+                    : !s.room
+                      ? "进入语音房后启用"
+                      : !s.relay?.ready
+                        ? "互助不可用，沿用原线路"
+                        : s.relay.cooldown
+                          ? "已触发限流，暂停接单 " + s.relay.cooldown + " 秒"
+                          : "本机代转 " +
+                            s.relay.active +
+                            " 路　约 " +
+                            s.relay.kbps +
+                            " kbps"}
+                </p>
+              </>
+            )}
+            <div className="line" />
             <label>固定设备名</label>
             <input
               type="text"
@@ -429,7 +483,7 @@ function Settings({
               </p>
             </fieldset>
             {online ? (
-              <p>先退出对局并断开联机，再修改网络设置。</p>
+              <p>修改设备名、域名或搜房辅助需先断开联机。</p>
             ) : (
               <button
                 disabled={!valid}
@@ -906,7 +960,7 @@ function App() {
           </div>
           <div>
             <h1>唠蒯</h1>
-            <small>LAOKUAI　/　09</small>
+            <small>LAOKUAI　/　10</small>
           </div>
         </div>
         <div className="side">
@@ -1103,7 +1157,10 @@ function App() {
                 "　" +
                 list.filter((p) => p.route === 1).length +
                 " 直连　" +
-                list.filter((p) => p.route === 2).length +
+                (list.some((p) => p.via)
+                  ? list.filter((p) => p.via).length + " 队友　"
+                  : "") +
+                list.filter((p) => p.route === 2 && !p.via).length +
                 " 中继" +
                 (list.some((p) => !p.route)
                   ? "　" + list.filter((p) => !p.route).length + " 未知"

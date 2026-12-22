@@ -1,0 +1,79 @@
+diff --git a/easytier-core/src/peers/mod.rs b/easytier-core/src/peers/mod.rs
+index b6a3e88..827403a 100644
+--- a/easytier-core/src/peers/mod.rs
++++ b/easytier-core/src/peers/mod.rs
+@@ -13,0 +14 @@ pub(crate) mod relay_peer_map;
++mod room;
+diff --git a/easytier-core/src/peers/peer_manager.rs b/easytier-core/src/peers/peer_manager.rs
+index 916137e..f097802 100644
+--- a/easytier-core/src/peers/peer_manager.rs
++++ b/easytier-core/src/peers/peer_manager.rs
+@@ -3059,0 +3060 @@ impl PeerPacketRouter {
++        super::room::start();
+@@ -3115 +3116,9 @@ impl PeerPacketRouter {
+-            if drop_relay_data {
++            let assist = drop_relay_data
++                && self.secure_mode_enabled
++                && packet_type == PacketType::Data as u8
++                && hdr.forward_counter == 1
++                && hdr.is_encrypted()
++                && from_peer_id != to_peer_id
++                && ingress.peer_connection().is_some_and(|(p, _)| p == from_peer_id)
++                && self.peers.has_peer(to_peer_id);
++            if drop_relay_data && !assist {
+@@ -3148,2 +3157 @@ impl PeerPacketRouter {
+-            hdr.forward_counter += 1;
+-            let forward_counter = hdr.forward_counter;
++            let forward_counter = hdr.forward_counter + 1;
+@@ -3150,0 +3159,15 @@ impl PeerPacketRouter {
++            if assist {
++                let valid = ret.try_for_each_packet_mut(|packet| {
++                    packet.peer_manager_header().filter(|h| {
++                        h.is_encrypted() && h.packet_type == PacketType::Data as u8
++                            && h.from_peer_id.get() == from_peer_id
++                            && h.to_peer_id.get() == to_peer_id
++                            && h.forward_counter == 1
++                    }).map(|_| ()).ok_or(())
++                });
++                if valid.is_err() || !super::room::allow(
++                    from_peer_id, to_peer_id, buf_len, ret.batch_len(),
++                ) {
++                    return;
++                }
++            }
+@@ -3156,0 +3180,5 @@ impl PeerPacketRouter {
++            if assist {
++                let _ = self.peers.send_msg_directly(ret, to_peer_id).await;
++                return;
++            }
++
+diff --git a/easytier-core/src/peers/relay_peer_map.rs b/easytier-core/src/peers/relay_peer_map.rs
+index 9223bf0..85dfa77 100644
+--- a/easytier-core/src/peers/relay_peer_map.rs
++++ b/easytier-core/src/peers/relay_peer_map.rs
+@@ -101,0 +102,25 @@ impl RelayRouteTransport for PeerMapRelayRouteTransport {
++        if next_hop != dst_peer_id
++            && msg.peer_session.is_some()
++            && msg.peer_manager_header().is_some_and(|h| {
++                h.packet_type == PacketType::Data as u8 && h.forward_counter == 1
++                    && h.from_peer_id.get() == self.peer_map.my_peer_id()
++                    && h.to_peer_id.get() == dst_peer_id
++            })
++        {
++            if self.peer_map.has_peer(dst_peer_id) {
++                return self.peer_map.send_msg_directly(msg, dst_peer_id).await;
++            }
++            if let Some(via) = super::room::via(dst_peer_id)
++                && via != dst_peer_id && via != self.peer_map.my_peer_id()
++                && self.peer_map.has_peer(via)
++            {
++                return self.peer_map.send_msg_directly(msg, via).await;
++            }
++            // Private seats reject transit by default, even if OSPF picked one.
++            if self.peer_map.has_peer(next_hop)
++                && let Some(client) = &self.foreign_network_client
++                && let [hub] = client.list_public_peers().await.as_slice()
++            {
++                return client.send_msg(msg, *hub).await;
++            }
++        }

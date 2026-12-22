@@ -6,7 +6,6 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use std::{
     env, fs,
     io::Read,
@@ -19,23 +18,19 @@ use std::{
     time::{Duration, Instant},
 };
 
-const ZIP: &str = "easytier-windows-x86_64-v2.7.1.zip";
-const FILES: [(&str, &str); 4] = [
+const CORE: &str = "laokuai-core.exe";
+const FILES: [(&str, &[u8]); 3] = [
     (
-        "easytier-core.exe",
-        "F0EBBA93149FAD5F520B9F35486F97459E5CBC949A70B9617B051E7E5260DAA9",
+        CORE,
+        include_bytes!("../../../.local/embedded10/laokuai-core.exe"),
     ),
     (
-        "easytier-cli.exe",
-        "F37C5232D00A06A261EAB22D048128F4F3300179EC37D5C7FDE311880345A85A",
-    ),
-    (
-        "Packet.dll",
-        "C7C03A87EAC7243CCBE331554624B18803010B740E311FC8CFDDB573096EACAC",
+        "laokuai-cli.exe",
+        include_bytes!("../../../.local/embedded10/laokuai-cli.exe"),
     ),
     (
         "wintun.dll",
-        "E5DA8447DC2C320EDC0FC52FA01885C103DE8C118481F683643CACC3220DAFCE",
+        include_bytes!("../../../.local/embedded10/wintun.dll"),
     ),
 ];
 fn home() -> Result<PathBuf, ()> {
@@ -43,7 +38,7 @@ fn home() -> Result<PathBuf, ()> {
         .map_err(|_| ())?
         .parent()
         .ok_or(())?
-        .to_owned())
+        .join("lk-network-10"))
 }
 fn data(file: &str) -> Result<PathBuf, ()> {
     let root = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or(())?)
@@ -70,84 +65,38 @@ fn save(file: &str, bytes: &[u8]) -> Result<(), ()> {
     }
     Err(())
 }
-fn check(bytes: &[u8], expected: &str) -> Result<(), ()> {
-    if format!("{:X}", Sha256::digest(bytes)) == expected {
-        Ok(())
-    } else {
-        Err(())
-    }
+fn matches_file(path: &Path, bytes: &[u8]) -> bool {
+    fs::metadata(path).is_ok_and(|m| m.len() == bytes.len() as u64)
+        && fs::read(path).is_ok_and(|on_disk| on_disk == bytes)
 }
 fn files() -> Result<(), ()> {
-    for (name, hash) in FILES {
-        check(&fs::read(home()?.join(name)).map_err(|_| ())?, hash)?
+    let dir = home()?;
+    for (name, bytes) in FILES {
+        if !matches_file(&dir.join(name), bytes) {
+            return Err(());
+        }
     }
     Ok(())
 }
-pub fn install(path: &Path) -> Result<(), ()> {
-    let bytes = fs::read(path).map_err(|_| ())?;
-    check(
-        &bytes,
-        "6279CE18906F345345780B2F0C507125FCAE861A54C45CC62EFE58D5312DE46B",
-    )?;
-    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|_| ())?;
-    for (name, hash) in FILES {
-        let entry = archive
-            .file_names()
-            .find(|p| p.rsplit('/').next() == Some(name))
-            .ok_or(())?
-            .to_owned();
-        let mut buf = Vec::new();
-        archive
-            .by_name(&entry)
-            .map_err(|_| ())?
-            .read_to_end(&mut buf)
-            .map_err(|_| ())?;
-        check(&buf, hash)?;
-        let tmp = home()?.join(format!("{name}.part"));
-        fs::write(&tmp, buf).map_err(|_| ())?;
-        fs::rename(tmp, home()?.join(name)).map_err(|_| ())?;
+pub fn ensure() -> Result<(), ()> {
+    use std::io::Write;
+    let dir = home()?;
+    fs::create_dir_all(&dir).map_err(|_| ())?;
+    for (name, bytes) in FILES {
+        let path = dir.join(name);
+        if matches_file(&path, bytes) {
+            continue;
+        }
+        let temp = dir.join(format!("{}.part", random()?));
+        let mut file = fs::File::create_new(&temp).map_err(|_| ())?;
+        let result = file.write_all(bytes).and_then(|_| file.sync_all());
+        drop(file);
+        if result.is_err() || fs::rename(&temp, path).is_err() {
+            let _ = fs::remove_file(temp);
+            return Err(());
+        }
     }
     files()
-}
-fn ensure() -> Result<(), ()> {
-    if files().is_ok() {
-        return Ok(());
-    }
-    match download_prompt() {
-        6 => {
-            notice("正在下载并校验 EasyTier 2.7.1…");
-            let tmp = env::temp_dir().join(format!("lk-{}.zip", random()?));
-            let res = Command::new(
-                PathBuf::from(env::var_os("SystemRoot").ok_or(())?).join("System32/curl.exe"),
-            )
-            .creation_flags(0x08000000)
-            .args([
-                "-q",
-                "--proto",
-                "=https",
-                "-fsSL",
-                "--max-time",
-                "160",
-                "-o",
-            ])
-            .arg(&tmp)
-            .arg(format!(
-                "https://github.com/EasyTier/EasyTier/releases/download/v2.7.1/{ZIP}"
-            ))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .status();
-            let ready = res.is_ok_and(|r| r.success()) && install(&tmp).is_ok();
-            let _ = fs::remove_file(tmp);
-            if ready {
-                return Ok(());
-            }
-            notice("下载未完成，请选择官方压缩包。")
-        }
-        7 => {}
-        _ => return Err(()),
-    }
-    install(&choose().ok_or(())?)
 }
 fn command(exe: &str) -> Result<Command, ()> {
     let mut cmd = Command::new(home()?.join(exe));
@@ -171,6 +120,7 @@ fn valid_key(key: &str) -> bool {
 }
 #[derive(Serialize, Deserialize)]
 struct Launch {
+    bridge: Value,
     rpc: u16,
     slot: u8,
     host: String,
@@ -215,7 +165,22 @@ pub fn helper(args: &[String]) -> Result<(), ()> {
     let launch: Launch = serde_json::from_slice(&record).map_err(|_| ())?;
     files()?;
     let stop = data(&format!("stop-{token}"))?;
-    let mut et = command("easytier-core.exe")?
+    let mut cmd = command(CORE)?;
+    cmd.env_remove("LK_ROOM_PORT").env_remove("LK_ROOM_NONCE");
+    if let (Some(port), Some(nonce)) = (
+        launch.bridge["port"].as_u64(),
+        launch.bridge["nonce"].as_str(),
+    ) {
+        if port > 0
+            && port <= 65535
+            && nonce.len() == 64
+            && nonce.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            cmd.env("LK_ROOM_PORT", port.to_string())
+                .env("LK_ROOM_NONCE", nonce);
+        }
+    }
+    let mut et = cmd
         .args(launch.args()?)
         .env("ET_NETWORK_SECRET", &launch.key)
         .spawn()
@@ -235,12 +200,12 @@ pub fn helper(args: &[String]) -> Result<(), ()> {
         }
     }
     let _ = et.wait();
-    clean_rules(&home()?.join("easytier-core.exe"));
+    clean_rules(&home()?.join(CORE));
     let _ = fs::remove_file(stop);
     Ok(())
 }
 fn routes(rpc: u16) -> Result<Vec<Value>, ()> {
-    let mut child = command("easytier-cli.exe")?
+    let mut child = command("laokuai-cli.exe")?
         .args(["-p", &format!("127.0.0.1:{rpc}"), "-o", "json", "peer"])
         .stdout(Stdio::piped())
         .spawn()
@@ -386,7 +351,7 @@ fn start(profile: &mut Profile, v: &Value) -> Result<Link, String> {
         .as_u64()
         .filter(|x| (10..=249).contains(x))
         .ok_or_else(|| error(&resp))? as u8;
-    ensure().map_err(|_| "已取消准备，或 EasyTier 文件校验失败。")?;
+    ensure().map_err(|_| "内置网络组件释放或校验失败。请完整解压到可写目录后重试。")?;
     let token = random().map_err(|_| "生成授权标识失败。")?;
     let seed = u16::from_str_radix(&token[..4], 16).unwrap();
     let rpc = (0..128)
@@ -394,6 +359,7 @@ fn start(profile: &mut Profile, v: &Value) -> Result<Link, String> {
         .find(|p| TcpListener::bind(("127.0.0.1", *p)).is_ok())
         .ok_or("没有可用的控制端口。")?;
     let launch = Launch {
+        bridge: v["bridge"].clone(),
         rpc,
         slot,
         host: cfg.device.clone(),
@@ -588,6 +554,7 @@ pub fn run(rx: Receiver<Value>) {
 #[test]
 fn pinned_ip_and_routes() {
     let launch = Launch {
+        bridge: Value::Null,
         rpc: 24000,
         slot: 17,
         host: "game-17".into(),

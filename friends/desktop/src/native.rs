@@ -22,9 +22,7 @@ pub fn dispatch() -> Option<i32> {
     let mode = args.first()?.as_str();
     let ok = match mode {
         "--lan" => crate::network::helper(&args).is_ok(),
-        "--prepare" if args.len() == 2 => {
-            crate::network::install(std::path::Path::new(&args[1])).is_ok()
-        }
+        "--prepare" if args.len() == 1 => crate::network::ensure().is_ok(),
         "--audio-check" => crate::audio::check()
             .and_then(|report| std::fs::write("audio-check.txt", report).map_err(|_| ()))
             .is_ok(),

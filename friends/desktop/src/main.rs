@@ -5,6 +5,10 @@ mod engine;
 mod native;
 mod network;
 mod platform;
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../et/room.rs"]
+mod room_budget;
 mod session;
 #[cfg(test)]
 mod tests;

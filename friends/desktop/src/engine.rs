@@ -43,6 +43,7 @@ impl Control {
 }
 
 struct Engine {
+    bridge: Option<assist::Bridge>,
     net: Worker,
     audio: Option<Worker>,
     cfg: Config,
@@ -76,6 +77,7 @@ impl Engine {
     fn new(kind: &str) -> Option<Self> {
         Some(Self {
             net: Worker::spawn(kind).ok()?,
+            bridge: None,
             audio: None,
             cfg: Config::default(),
             status: "boot",
@@ -119,6 +121,9 @@ impl Engine {
         self.last_cue = self.now;
     }
     fn reset(&mut self) {
+        if let Some(bridge) = &mut self.bridge {
+            bridge.clear();
+        }
         self.session = None;
         self.hub = false;
         self.dirty = true;
@@ -160,6 +165,9 @@ impl Engine {
             return;
         }
         x.join(id);
+        if let Some(bridge) = &mut self.bridge {
+            bridge.clear();
+        }
         self.online.clear();
         self.levels = json!({});
         self.changed(Some(if id == 0 { 1 } else { 0 }));
@@ -181,9 +189,10 @@ impl Engine {
             self.info("请填写群主提供的完整群密码。");
             return;
         }
+        self.bridge = assist::Bridge::new();
         if self
             .net
-            .send(json!({"op":"start","cfg":self.cfg,"password":pw}))
+            .send(json!({"op":"start","cfg":self.cfg,"password":pw,"bridge":self.bridge.as_ref().map(assist::Bridge::connection)}))
         {
             self.status = "starting";
             self.info("正在准备游戏网络，请留意系统授权窗口。");
@@ -289,6 +298,14 @@ impl Engine {
                     self.info("请先退出对局并断开联机，再修改网络设置。");
                     return;
                 }
+                if self.cfg.assist && !cfg.assist {
+                    if let Some(x) = &mut self.session {
+                        x.clear_plan()
+                    }
+                    if let Some(bridge) = &mut self.bridge {
+                        bridge.clear()
+                    }
+                }
                 self.cfg = cfg;
                 self.dirty = true;
                 self.write_at = self.now + 320;
@@ -305,7 +322,15 @@ impl Engine {
             }
             "copy" => self.address(s(&v["ip"]), v["dns"] == true),
             "diagnostics" => {
-                let mut log = String::from("唠蒯 09 / EasyTier 2.7.1\r\n");
+                let mut log = String::from("唠蒯 10 / EasyTier 2.7.1\r\n");
+                if let Some(bridge) = &self.bridge {
+                    log.push_str(&format!(
+                        "assist={} cap_kbps={} relay={}\r\n",
+                        self.cfg.assist,
+                        self.cfg.upload,
+                        bridge.view(self.now)
+                    ));
+                }
                 for l in &self.trace {
                     log.push_str(l);
                     log.push_str("\r\n")
@@ -429,9 +454,14 @@ impl Engine {
                     x.routes(routes, self.now);
                 }
                 let direct = x.peers.values().filter(|p| p.addr.route == 1).count();
-                let relay = x.peers.values().filter(|p| p.addr.route == 2).count();
+                let relay = x
+                    .peers
+                    .values()
+                    .filter(|p| p.addr.route == 2 && p.via.is_none())
+                    .count();
+                let assisted = x.peers.values().filter(|p| p.via.is_some()).count();
                 self.trace.push_back(format!(
-                    "+{}s hub={} p2p={} relay={} online={} room={} muted={} udp_errors={} audio={}",
+                    "+{}s hub={} p2p={} relay={} assisted={assisted} online={} room={} muted={} udp_errors={} audio={}",
                     self.now / 1000,
                     self.hub,
                     direct,
@@ -533,7 +563,7 @@ impl Engine {
             .filter(|p| p.online())
             .map(|p| p.view(self.now))
             .collect();
-        json!({"access":self.access,"managed":self.control_seen.is_some_and(|t|self.now.saturating_sub(t)<8500),"cfg":self.cfg,"ports":self.ports,"status":self.status,"saved":self.saved,"hub":self.hub,
+        json!({"relay":self.bridge.as_ref().map(|b|b.view(self.now)),"access":self.access,"managed":self.control_seen.is_some_and(|t|self.now.saturating_sub(t)<8500),"cfg":self.cfg,"ports":self.ports,"status":self.status,"saved":self.saved,"hub":self.hub,
       "ip":x.map(|x|x.ip),"peers":peers,"room":r.map_or(0,|r|r.id),"muted":r.is_none_or(|r|r.muted),"deaf":r.is_some_and(|r|r.deaf),
       "levels":self.levels,"message":if self.now<self.expires{&self.notice}else{""},"audio":self.audio.is_some()&&self.now<self.audio_at+3000})
     }
@@ -572,6 +602,7 @@ impl Engine {
         let start = Instant::now();
         let mut next = 0;
         let mut refresh = 0;
+        let mut schedule = 0;
         let mut health = 0;
         'run: loop {
             self.now = start.elapsed().as_millis() as u64;
@@ -626,6 +657,12 @@ impl Engine {
                 self.write_at = 0;
             }
             self.media();
+            if self.now >= schedule {
+                if let Some(bridge) = &mut self.bridge {
+                    bridge.update(self.session.as_mut(), &self.cfg, self.now);
+                }
+                schedule = self.now + 40;
+            }
             if self.dirty || self.now >= next {
                 self.sync_audio();
                 next = self.now + 500;

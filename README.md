@@ -1,19 +1,21 @@
 # 唠蒯 · 好友联机
 
-[Windows x64 预发布版 09](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.9) · [使用说明](friends/desktop/使用说明.txt) · [源码与构建](friends/desktop/README.md)
+[Windows x64 预发布版 10](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.10) · [使用说明](friends/desktop/使用说明.txt) · [源码与构建](friends/desktop/README.md)
 
-09 使用 Rust 处理 Windows 组网、音频、会话和托盘，界面采用 Tauri 2 和 React。只需 Windows x64 和 WebView2。请在新目录解压，运行 Laokuai.exe，首次重新输入群密码。
+10 使用 Rust 处理 Windows 组网、音频、会话和托盘，界面采用 Tauri 2 和 React。只需 Windows x64 和 WebView2。请在新目录解压，运行 Laokuai.exe，首次重新输入群密码。
 
 在 Windows 上和朋友玩局域网游戏。群内共用一个游戏网络，语音分三个房间。进房默认静音，换房和退出语音都保留游戏连接。
 
 ## 第一次使用
 
 1. 将测试包完整解压到私人电脑上的可写目录，运行 Laokuai.exe。群密码由群主私下提供。
-2. 首次连接可从 GitHub 获取 [EasyTier 2.7.1](https://github.com/EasyTier/EasyTier/releases/tag/v2.7.1)，或导入同一版本的官方 Windows x86_64 压缩包。客户端会校验文件。
+2. 唠蒯内置[定制 EasyTier 2.7.1](friends/et/README.md)，首次联机时释放并校验。无需另装，也不会切回或覆盖本机已有的 EasyTier。
 3. 确认 Windows 授权。EasyTier 会创建虚拟网卡并添加防火墙规则。只加入你信任的群，同一网络内的服务可能对好友可见。
 4. 看到“已接入好友群”后即可联机。加入同一语音房，再点“开启麦克风”。使用耳机效果更好。
 
-「在线好友」查看全群，进入频道后在另一个页签查看房间成员。切换名单不影响通话，默认窗口一屏可显示 12 行。列表显示麦克风与收听状态、P2P 或中继路径、往返延迟和探测丢包率。可单独调每个人的音量，开启动态响度均衡。点“按键设置”可修改丝瓜模式的三个 Squad 通话键，以及开麦、收听和按住说话的快捷键。
+「在线好友」查看全群，进入频道后在另一个页签查看房间成员。切换名单不影响通话，默认窗口一屏可显示 12 行。列表显示麦克风与收听状态、P2P、队友或中继路径、往返延迟和探测丢包率。可单独调每个人的音量，开启动态响度均衡。点“按键设置”可修改丝瓜模式的三个 Squad 通话键，以及开麦、收听和按住说话的快捷键。
+
+同房互助默认开启。无法直连时，同一语音房中的第三位队友可代转加密语音和虚拟局域网流量。在「游戏联机设置」里随时关闭或调整代转上传上限，默认 2048 kbps。「只联机」不参与互助，游戏网络仍然全群共享。
 
 先联机，再启动游戏。搜不到房时点房主昵称复制虚拟 IP。游戏只支持局域网搜房时，双方可在可信私人网络尝试「游戏联机设置」里的搜房辅助。它可能向全群转发本机其他软件的 UDP 广播，默认关闭。
 

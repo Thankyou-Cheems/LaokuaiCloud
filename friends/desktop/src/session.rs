@@ -6,6 +6,7 @@ use std::{
     net::{Ipv4Addr, SocketAddr, UdpSocket},
 };
 
+pub mod assist;
 pub const PORT: u16 = 39177;
 pub fn valid_ip(ip: Ipv4Addr) -> bool {
     matches!(ip.octets(), [10, 203, 217, 1..=254])
@@ -23,7 +24,10 @@ pub fn host_ok(s: &str) -> bool {
 }
 
 #[derive(Clone, Deserialize, Serialize)]
+#[serde(default)]
 pub struct Config {
+    pub assist: bool,
+    pub upload: u32,
     pub nick: String,
     pub device: String,
     pub input: String,
@@ -45,6 +49,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             nick: String::new(),
+            assist: true,
+            upload: 2048,
             device: "lk-demo".into(),
             input: String::new(),
             output: String::new(),
@@ -66,6 +72,7 @@ impl Default for Config {
 impl Config {
     pub fn valid(&self) -> bool {
         host_ok(&self.device)
+            && (256..=8192).contains(&self.upload)
             && self.input.len() < 1024
             && self.output.len() < 1024
             && (25..=65).contains(&self.threshold)
@@ -85,6 +92,7 @@ struct Link {
     pending: Option<(i32, u64)>,
     ack: Option<u64>,
     rtt: f64,
+    jitter: f64,
 }
 impl Link {
     fn record(&mut self, ok: bool) {
@@ -105,6 +113,9 @@ impl Link {
             }
             self.pending = None;
             let elapsed = (t - start) as f64;
+            if self.ack.is_some() {
+                self.jitter = self.jitter * 0.8 + (self.rtt - elapsed).abs() * 0.2
+            }
             self.rtt = if self.ack.is_none() {
                 elapsed
             } else {
@@ -137,6 +148,8 @@ pub struct Route {
     pub route: u8,
 }
 pub struct Peer {
+    offer: assist::Offer,
+    pub(crate) via: Option<String>,
     pub addr: Route,
     pub name: String,
     pub room: u8,
@@ -152,6 +165,8 @@ impl Peer {
     fn new(addr: Route, t: u64) -> Self {
         Self {
             addr,
+            offer: Default::default(),
+            via: None,
             name: String::new(),
             room: 0,
             flags: 0,
@@ -175,7 +190,7 @@ impl Peer {
     }
     pub fn view(&self, t: u64) -> Value {
         let (ms, loss) = self.link.metrics(t);
-        json!({"id":self.addr.id,"ip":self.addr.ip,"host":self.addr.host,"name":self.name,"room":self.room,
+        json!({"id":self.addr.id,"ip":self.addr.ip,"host":self.addr.host,"name":self.name,"room":self.room,"via":self.via,
  "route":if t.saturating_sub(self.route_at)>5500{0}else{self.addr.route},"ms":ms,"loss":loss,"flags":self.flags,
  "volume":self.volume,"db":self.db,"heard":self.heard,"stale":self.seen.is_none_or(|v|t.saturating_sub(v)>2700)})
     }
@@ -218,6 +233,7 @@ pub struct Frame {
     pub payload: Vec<u8>,
 }
 pub struct Session {
+    plan: assist::Plan,
     pub peers: BTreeMap<Ipv4Addr, Peer>,
     pub ip: Ipv4Addr,
     pub room: Room,
@@ -236,6 +252,7 @@ impl Session {
         let socket = UdpSocket::bind((ip, PORT))?;
         socket.set_nonblocking(true)?;
         Ok(Self {
+            plan: Default::default(),
             ip,
             name,
             socket,
@@ -266,6 +283,8 @@ impl Session {
                 .entry(r.ip)
                 .or_insert_with(|| Peer::new(r.clone(), now));
             if p.addr.route != r.route {
+                p.offer = Default::default();
+                p.via = None;
                 p.link = Link::default()
             }
             p.addr = r;
@@ -292,6 +311,7 @@ impl Session {
         if id > 3 || id == self.room.id {
             return;
         }
+        self.clear_plan();
         self.room.reset(id);
         for p in self.peers.values_mut() {
             p.reset_audio()
@@ -371,6 +391,14 @@ impl Session {
             };
             let seq = i32::from_le_bytes(buf[6..10].try_into().unwrap());
             match buf[3] {
+                3 if self.room.id != 0
+                    && buf[4] == self.room.id
+                    && p.room == self.room.id
+                    && p.addr.route == 1
+                    && p.online() =>
+                {
+                    p.offer.receive(seq as u32, &buf[10..n], now)
+                }
                 0 if n <= 74 => {
                     let Ok(name) = std::str::from_utf8(&buf[10..n]) else {
                         continue;
@@ -379,6 +407,7 @@ impl Session {
                         continue;
                     }
                     if p.room != buf[4] || p.name != name {
+                        p.offer = Default::default();
                         p.reset_audio()
                     }
                     p.name = name.to_string();
