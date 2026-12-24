@@ -5,3 +5,12 @@
 /laokuai/channel.json
   Cache-Control: public, max-age=120, must-revalidate
   Content-Type: application/json
+/laokuai/*.bin
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/octet-stream
+/laokuai/*.zip
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/zip
+/laokuai/*.sha256
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: text/plain

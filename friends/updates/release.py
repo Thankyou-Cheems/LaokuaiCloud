@@ -76,15 +76,15 @@ def save(path, raw):
     return {"sha256": digest(raw), "size": len(raw)}
 
 
-def package(key, version, previous, root):
+def package(key, version, previous, root, artifacts=ROOT / ".local"):
     import zstandard as zstd
     output = root / "laokuai"
     if root.exists() and list(root.iterdir()):
         raise ValueError("Use a new empty output directory")
     output.mkdir(parents=True)
-    path = ROOT / f".local/Laokuai-Friends-{version:02}-win-x64.zip"
+    path = artifacts / f"Laokuai-Friends-{version:02}-win-x64.zip"
     exe = from_zip(path)
-    if exe != (ROOT / f".local/friends{version:02}/Laokuai.exe").read_bytes():
+    if exe != (artifacts / f"friends{version:02}/Laokuai.exe").read_bytes():
         raise ValueError("ZIP and staged executable differ")
     save(output / path.name, path.read_bytes())
     save(output / (path.name+".sha256"), Path(str(path)+".sha256").read_bytes())
@@ -96,7 +96,7 @@ def package(key, version, previous, root):
     for prev in previous:
         if not 0 < prev < version:
             raise ValueError("Not a previous version")
-        base = from_zip(ROOT / f".local/Laokuai-Friends-{prev:02}-win-x64.zip")
+        base = from_zip(artifacts / f"Laokuai-Friends-{prev:02}-win-x64.zip")
         dictionary = zstd.ZstdCompressionDict(base, dict_type=zstd.DICT_TYPE_RAWCONTENT)
         opts = zstd.ZstdCompressionParameters.from_level(13, window_log=27, enable_ldm=True)
         patch = zstd.ZstdCompressor(compression_params=opts, dict_data=dictionary).compress(exe)
@@ -109,13 +109,7 @@ def package(key, version, previous, root):
     signature = key.sign(PREFIX + payload)
     key.public_key().verify(signature, PREFIX + payload)
     save(output / "channel.json", json.dumps({"payload":b64(payload), "signature":b64(signature)}, separators=(",", ":")).encode())
-    headers = Path(__file__).with_name("headers.txt").read_text(encoding="ascii").rstrip()+"\n"
-    for asset in sorted(output.iterdir()):
-        if asset.suffix not in (".bin", ".zip", ".sha256"):
-            continue
-        content_type = {".bin":"application/octet-stream", ".zip":"application/zip", ".sha256":"text/plain"}[asset.suffix]
-        headers += f"/laokuai/{asset.name}\n  Cache-Control: public, max-age=31536000, immutable\n  Content-Type: {content_type}\n"
-    (root / "_headers").write_text(headers, encoding="ascii")
+    (root / "_headers").write_bytes(Path(__file__).with_name("headers.txt").read_bytes())
     print(json.dumps({"version":version,"full":len(full),"patches":{p["from"]:p["blob"]["size"] for p in entry["deltas"]}}))
 
 

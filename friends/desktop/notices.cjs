@@ -17,7 +17,8 @@ const packages = JSON.parse(
   ),
 ).packages;
 const blocks = new Map();
-const lines = ["Laokuai Friends 11 | Rust and WebView components", ""];
+const version = require("./package.json").version.split(".").at(-1);
+const lines = ["Laokuai Friends " + version + " | Rust and WebView components", ""];
 function notice(pkg, folder, url, requireFile = true) {
   const names = fs
     .readdirSync(folder)

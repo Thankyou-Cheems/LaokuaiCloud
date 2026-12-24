@@ -1,4 +1,8 @@
-# 好友联机预发布版 11
+# 好友联机发布
+
+在发布机从仓库根目录运行 `./friends/publish.ps1 -Publish`。它会自动递增版本、构建、签名、生成增量、发布源码和 Windows 预发布版、更新 Cloudflare 并检查官网下载。省略参数仅演练。先看[环境和续跑说明](friends/updates/README.md)，不要单独在网页发版。
+
+## 好友联机预发布版 11
 
 桌面更新见 [发布说明](friends/updates/README.md)，官网源码在 friends/website。群管理继续使用原有的 HTTPS 接口。Windows 音频现在分别记录播放与采集时刻，用实际输出对齐回声消除。未完成外放实机多人验收。
 

@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
+import { version } from "../package.json";
 import { invoke } from "@tauri-apps/api/core";
 import {
   Mic,
@@ -777,7 +778,7 @@ function UpdateStatus() {
   }, []);
   return <button className="update" type="button" onClick={()=>check(true)}
     title="检查更新。新版验证通过后，正常退出时安装。收进托盘不会安装。">
-    <span>v11</span> · {message}
+    <span>v{version.split(".").at(-1)}</span> · {message}
   </button>;
 }
 function App() {

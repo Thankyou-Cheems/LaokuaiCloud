@@ -2,22 +2,39 @@
 
 10 版和更早版本需要先从[官网](https://voice.ruikang.wang/)下载新版。退出旧客户端，在新目录解压并运行 Laokuai.exe。请勿清空设备身份文件。
 
-11 版在普通用户权限下启动时检查更新，界面运行期间每六小时复查。也可以点击左上角版本号。更新服务只提供静态文件。检查和下载不需要群密码、设备凭据或管理员权限。
+从 11 版起，客户端在普通用户权限下启动时检查更新，界面运行期间每六小时复查。也可以点击左上角版本号。更新服务只提供静态文件。检查和下载不需要群密码、设备凭据或管理员权限。
 
 客户端使用固定的 HTTPS 地址访问 channel.json。先校验 Ed25519 签名和通道，再比较版本。当前程序的 SHA-256 与更新包要求的基线一致，才会使用对应的 Zstandard 字典增量包。增量包不可用或损坏时改用完整程序包。解压前核对文件大小和摘要，解压后再次核对目标大小和 SHA-256。
 
 正在语音房中时推迟发起包下载。程序正常退出时等待工作进程关闭，再切换主程序。同目录保留旧文件的 .bak 备份，切换失败时尝试恢复。收进托盘不会触发安装。手工恢复时先退出客户端，移开当前程序，再将备份改回 Laokuai.exe。程序只更新可执行文件，随包说明和许可文本可在对应版本的 ZIP 中查阅。
 
-## 制作下一版
+## 在发布机发新版
 
-1. 更新桌面版本、界面显示、使用说明和打包目标，构建 Windows 包。保留已发布版本的原始 ZIP 和校验文件，不要用重新编译的文件代替。涉及网络组件时复核内置文件和许可证。
-2. 发布工具使用 Python 3.12、cryptography 和 zstandard。签名密钥由发布者的 Windows 用户凭据保护，公钥固定在 desktop/src/update-public.txt。只有独立新通道首次初始化才用 --init。更换发布环境前妥善保管恢复材料。不要在 Git、构建产物或日志中存放私钥。
-3. 在仓库根目录选定本版和可用旧版，指向空的输出目录。例如 11 版使用以下命令。
+先提交并核对准备公开的功能改动。保持工作区干净，不用修改版本号、打标签或创建 GitHub Release。在仓库根目录用 PowerShell 7.4 或更新版本执行一次。
 
 ~~~powershell
-python friends/updates/release.py --version 11 --previous 10 --output .local/update-dist
+./friends/publish.ps1 -Publish
 ~~~
 
-4. 设置 LK_TEST_DIST 为生成的 laokuai 目录绝对路径。在 friends/desktop 下用 cargo test --release --locked update::tests::real_release -- --ignored 核对真实增量和全量输出。检查版本和产物白名单。每个静态文件必须小于或等于 25 MiB。
-5. 用 Wrangler 的 deploy --config friends/updates/wrangler.jsonc --dry-run 检查静态资源目录。发布时保留仍在使用的旧版静态包及其缓存规则，确保旧清单不会指向已删文件。按本次发布授权部署后，设置 LK_TEST_CDN 为 1 重跑上述测试。核对独立下载的 ZIP 摘要，再发布 GitHub 预发布版及源码标签。已发布的文件名不可用来发布不同的字节。
-6. 网站从 GitHub Releases 选取最新可用的 Windows x64 ZIP。备用下载还会检查镜像的校验文件和 ZIP 响应。官网不会替发布者签名，也不会把未签名的 GitHub 附件当成客户端更新。
+脚本只发布当前分支已提交的改动。它会将下一个版本号写进源码、锁文件和说明，生成版本提交，快进当前分支，并将该提交和对应标签一起推送到公开仓库的 main 和版本标签。仓库、账号、旧版、历史或标签有冲突时停止。只在本机审核过源码和依赖后运行。直接在 GitHub 网页上传附件不会触发本机签名。
+
+| 命令 | 效果 |
+| --- | --- |
+| `./friends/publish.ps1 -Check` | 只读核对当前版本的 GitHub 标签、两个附件摘要、签名清单、Cloudflare 文件和官网链接 |
+| `./friends/publish.ps1` | 用临时密钥在隔离目录构建下一版，测试后运行 Wrangler 预演，不推送、不部署 |
+| `./friends/publish.ps1 -Publish` | 构建并发布下一版。遇到已有的未完成发布时继续原版 |
+
+1. 构建前核对线上版本和原始 ZIP，复用 11 版里逐字节核对过的联机组件和许可文件。修改 EasyTier 时先更新构建和核验流程。群管理测试、TypeScript、Rust、界面启动、音频和联机组件解压自检都通过后，才会制作更新文件。
+2. 从最近三个支持自动更新的版本中选取基线。Zstandard 增量包只有更小时才会保留。上一版必须能走增量。客户端测试逐个验证还原、签名和全量回退。正式发布使用 Windows 当前用户的 DPAPI 保护的 Ed25519 私钥。公钥见 desktop/src/update-public.txt。
+3. 检查公开文件清单、摘要、单文件 25 MiB 和每次部署 2 万文件的上限。保留旧版不可变文件。构建使用本机资源，分发使用 [Workers 静态资源](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) 和 [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)。不启动云端构建、不启用按量付费存储。超出[免费限制](https://developers.cloudflare.com/workers/platform/limits/)时停止。
+4. 上传 GitHub 草稿并核对附件。部署静态文件后回读线上清单、增量、全量、ZIP 和摘要。确认一致后公开预发布版，等待官网每五分钟一次的同步任务更新主下载和备用下载。
+
+## 中断与恢复
+
+网络或登录故障修复后重跑同一条发布命令。生成发布记录前失败可以重新构建。已生成的记录和原包保存在 `.local/publisher/pending`。重试会核对源码提交、标签、附件和线上清单，继续未完成的步骤。不要删除记录或用重新编译的包替换已发布的文件。如果已经部署了新清单，客户端可能已收到更新。需要修复时发布更高的版本。
+
+完整发布后，保留 `.local/update-dist` 中的 11 版原件以及 `.local/publisher/v版本号` 的全部记录和原包。不要单独部署 11 版目录。缓存、发布机配置和私钥都不进入仓库。不要对已有通道运行私钥初始化命令。
+
+## 发布机环境
+
+沿用桌面构建环境、Git、已登录的 GitHub CLI 和 Wrangler。Python 3.12 需安装 cryptography 和 zstandard，脚本也会从 `.local/update-build` 加载依赖。仓库的 `.local/publisher-tools.json` 记录 python 可执行文件、node 所在目录和 wrangler 所属 npm 项目目录，字段名分别为 `python`、`node`、`wrangler`。凭据仍由 Windows 用户环境和原有工具保管。更换电脑前先安排密钥恢复和历史包迁移。
