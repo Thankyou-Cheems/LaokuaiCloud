@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
+import { invoke } from "@tauri-apps/api/core";
 import {
   Mic,
   MicOff,
@@ -762,6 +763,23 @@ function Management({
     </div>
   );
 }
+function UpdateStatus() {
+  const [message, setMessage] = useState("检查更新");
+  function check(manual: boolean) {
+    if (native && !isDemo) void invoke<string>("update_status", { manual })
+      .then(value => setMessage(value || "检查更新"))
+      .catch(() => setMessage("检查更新失败"));
+  }
+  useEffect(() => {
+    check(false);
+    const timer = window.setInterval(() => check(false), 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <button className="update" type="button" onClick={()=>check(true)}
+    title="检查更新。新版验证通过后，正常退出时安装。收进托盘不会安装。">
+    <span>v11</span> · {message}
+  </button>;
+}
 function App() {
   const [manage, inspect] = useState<string | null>(null);
   const [s, set] = useState(initial),
@@ -960,7 +978,7 @@ function App() {
           </div>
           <div>
             <h1>唠蒯</h1>
-            <small>LAOKUAI　/　10</small>
+            <UpdateStatus />
           </div>
         </div>
         <div className="side">

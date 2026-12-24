@@ -1,5 +1,11 @@
-唠蒯    好友联机测试版 10
+唠蒯    好友联机测试版 11
 Windows x64 · WebView2 Runtime
+
+10 版和更早版本请手动下载 11 版，退出旧客户端后解压到新目录。官网 https://voice.ruikang.wang/
+用普通 Windows 用户权限运行。左上角可检查更新。程序启动时和运行期间每六小时自动检查，按本机文件优先下载增量包，必要时使用完整程序。
+提示「退出后更新」时，可以先打完这局。右键托盘图标，选择「退出唠蒯并断开联机」，下次启动即使用新版。收进托盘会保持联机，不会安装更新。
+更新只替换主程序，旧版留在同目录的 .bak 文件中。需要回退时完全退出，先把当前程序移到别处，再把对应的备份改名为 Laokuai.exe。保留本机配置。
+使用音响时，请在麦克风设置中开启「回声消除」，将麦克风远离音响。此功能使用唠蒯实际播放的声音作参考，无法消除其他程序外放的全部声音。
 
 解压到新文件夹，运行 Laokuai.exe。任务管理器会显示多个同名进程，分别负责窗口、音频和游戏网络。
 首次登录请填写群主私下发的群密码。设备身份保存在当前 Windows 用户的本地配置中，改昵称、重启和换解压目录时保持原身份和虚拟 IP。请勿复制、清除或共享配置。
@@ -53,6 +59,6 @@ P2P 表示直连。延迟和丢包来自语音端口最近 20 次探测，不等
 音频使用 WASAPI、CPAL、Opus 和 SpeexDSP。许可声明见同包文本。
 EasyTier 2.7.1 由唠蒯修改选路与转发，按 LGPL-3.0 提供，见 LGPL-3.0.txt、GPL-3.0.txt、EasyTier-dependencies.txt。Wintun 许可见 Wintun.txt。
 上游 https://github.com/EasyTier/EasyTier/tree/0d9c52b169dc2112687ddefcf571cd01d383193c
-修改与构建 https://github.com/Thankyou-Cheems/LaokuaiCloud/tree/v0.1.0-friends.10/friends/et
+修改与构建 https://github.com/Thankyou-Cheems/LaokuaiCloud/tree/v0.1.0-friends.11/friends/et
 
-其他依赖见 THIRD-PARTY.txt。对应源码 https://github.com/Thankyou-Cheems/LaokuaiCloud/tree/v0.1.0-friends.10/friends
+其他依赖见 THIRD-PARTY.txt。对应源码 https://github.com/Thankyou-Cheems/LaokuaiCloud/tree/v0.1.0-friends.11/friends

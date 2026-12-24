@@ -1,0 +1,7 @@
+/*
+  X-Content-Type-Options: nosniff
+  Content-Security-Policy: default-src 'none'; base-uri 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+/laokuai/channel.json
+  Cache-Control: public, max-age=120, must-revalidate
+  Content-Type: application/json

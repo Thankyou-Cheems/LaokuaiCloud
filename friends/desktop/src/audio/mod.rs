@@ -1,5 +1,6 @@
 mod devices;
 mod dsp;
+mod timeline;
 use crate::{
     native::{emit, notice},
     platform::{pressed, squad},
@@ -31,7 +32,7 @@ struct Audio {
     filter: Option<Filter>,
     encoder: Option<Encoder>,
     gain: f32,
-    reference: Frame,
+    captured_end: Option<u64>,
     cue: VecDeque<i16>,
     trial: Option<Vec<i16>>,
     play: bool,
@@ -59,7 +60,7 @@ impl Audio {
             filter: None,
             encoder: None,
             gain: 1.,
-            reference: [0; 960],
+            captured_end: None,
             cue: VecDeque::new(),
             trial: None,
             play: false,
@@ -73,6 +74,7 @@ impl Audio {
         }
     }
     fn stop_input(&mut self) {
+        self.captured_end = None;
         self.input = None;
         self.filter = None;
         self.encoder = None;
@@ -113,7 +115,6 @@ impl Audio {
                     self.stop_input();
                     self.members.clear();
                     self.output = None;
-                    self.reference.fill(0);
                     self.cue.clear()
                 }
                 if cfg.input != self.cfg.input || cfg.output != self.cfg.output {
@@ -241,6 +242,7 @@ impl Audio {
         } else {
             self.output = Some(Speaker::open(out)?)
         }
+        self.output.as_mut().ok_or(())?.sync_history();
         if capture {
             let mic = self.ports.get(true, &self.cfg.input).ok_or(())?;
             if let Some(s) = &self.input {
@@ -250,21 +252,28 @@ impl Audio {
             } else {
                 self.input = Some(Capture::open(mic)?);
             }
-            if self.filter.is_none() {
-                self.filter = Some(Filter::new(self.cfg.noise, self.cfg.echo)?)
-            }
             if !self.muted && self.encoder.is_none() {
                 self.encoder = Some(Encoder::new()?)
             }
             for _ in 0..3 {
-                let Some(mut f) = self.input.as_ref().and_then(|s| s.rx.try_recv().ok()) else {
+                let Some((start, mut f)) = self.input.as_ref().and_then(|s| s.rx.try_recv().ok())
+                else {
                     break;
                 };
-                let voice = self.filter.as_mut().ok_or(())?.apply(
-                    &mut f,
-                    &self.reference,
-                    self.cfg.threshold,
-                );
+                if self.filter.is_none()
+                    || self
+                        .captured_end
+                        .is_some_and(|end| end.abs_diff(start) > 288)
+                {
+                    self.filter = Some(Filter::new(self.cfg.noise, self.cfg.echo)?)
+                }
+                self.captured_end = Some(start + 960);
+                let reference = self.output.as_ref().ok_or(())?.history.at(start);
+                let voice =
+                    self.filter
+                        .as_mut()
+                        .ok_or(())?
+                        .apply(&mut f, &reference, self.cfg.threshold);
                 if let Some(record) = &mut self.trial {
                     if !voice {
                         f.fill(0)
@@ -310,8 +319,8 @@ impl Audio {
                 self.deadline = now + 180
             }
         }
-        self.reference = limit(&bus, self.cfg.master as f32 / 100., &mut self.gain);
-        let _ = self.output.as_ref().ok_or(())?.tx.try_send(self.reference);
+        let mixed = limit(&bus, self.cfg.master as f32 / 100., &mut self.gain);
+        let _ = self.output.as_ref().ok_or(())?.tx.try_send(mixed);
         Ok(())
     }
     fn report(&self, now: u64) {

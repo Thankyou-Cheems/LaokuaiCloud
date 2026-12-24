@@ -3,7 +3,7 @@ param()
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
 $local=Join-Path (Split-Path (Split-Path $PSScriptRoot)) '.local'
-$out=Join-Path $local 'friends10'
+$out=Join-Path $local 'friends11'
 $prior=$env:LK_TEST_BINARY
 Push-Location $PSScriptRoot
 try {
@@ -23,7 +23,7 @@ try {
     Copy-Item ./使用说明.txt $out -Force
     node notices.cjs "$out/THIRD-PARTY.txt"
     $names='Laokuai.exe','Wintun.txt','EasyTier-dependencies.txt','GPL-3.0.txt','LGPL-3.0.txt','SpeexDSP.txt','使用说明.txt','THIRD-PARTY.txt'
-    $zip=Join-Path $local 'Laokuai-Friends-10-win-x64.zip'
+    $zip=Join-Path $local 'Laokuai-Friends-11-win-x64.zip'
     Compress-Archive -LiteralPath ($names|ForEach-Object {Join-Path $out $_}) -DestinationPath $zip -Force
     $hash=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
     Set-Content "$zip.sha256" "$hash  $(Split-Path $zip -Leaf)" -Encoding ascii

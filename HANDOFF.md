@@ -1,4 +1,8 @@
-# 好友联机预发布版 10
+# 好友联机预发布版 11
+
+桌面更新见 [发布说明](friends/updates/README.md)，官网源码在 friends/website。群管理继续使用原有的 HTTPS 接口。Windows 音频现在分别记录播放与采集时刻，用实际输出对齐回声消除。未完成外放实机多人验收。
+
+## 好友联机预发布版 10
 
 Windows 客户端见 [friends/desktop](friends/desktop/README.md)。身份、固定地址与管理服务见 [friends/control](friends/control/README.md)。现有节点沿用 EasyTier 2.7.1。客户端内置[同房转发修改版](friends/et/README.md)，禁止使用系统已有核心代替。跨家庭网络、实体音频设备和真实游戏长局待测。以下记录用于追溯。
 

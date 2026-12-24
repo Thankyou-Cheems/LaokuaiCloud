@@ -1,0 +1,29 @@
+    @homepage {
+        path /
+        method GET HEAD
+    }
+    handle @homepage {
+        root * /opt/Website/voice-landing/friends
+        rewrite * /index.html
+        header {
+            Cache-Control "public, max-age=60, must-revalidate"
+            Content-Security-Policy "default-src 'none'; style-src 'self'; img-src 'self' data:; script-src https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+            Referrer-Policy "no-referrer"
+            X-Content-Type-Options "nosniff"
+            Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        }
+        file_server
+    }
+    @webassets {
+        method GET HEAD
+        path /assets/mascot.png /assets/laokuai.svg /assets/site-v1.css
+    }
+    handle @webassets {
+        root * /opt/Website/voice-landing/friends
+        header Cache-Control "public, max-age=86400"
+        header X-Content-Type-Options "nosniff"
+        file_server
+    }
+    handle {
+        respond "Not Found" 404
+    }

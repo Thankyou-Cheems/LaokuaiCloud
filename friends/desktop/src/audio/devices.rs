@@ -1,4 +1,5 @@
 use super::dsp::Frame;
+use super::timeline::{self, Clock, History, Played, Tap};
 use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
     Device, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig,
@@ -61,13 +62,15 @@ impl Ports {
 pub struct Capture {
     pub id: String,
     _stream: Stream,
-    pub rx: Receiver<Frame>,
+    pub rx: Receiver<(u64, Frame)>,
     pub error: Arc<AtomicBool>,
 }
 pub struct Speaker {
     pub id: String,
     _stream: Stream,
     pub tx: SyncSender<Frame>,
+    played: Receiver<Played>,
+    pub history: History,
     pub error: Arc<AtomicBool>,
 }
 #[derive(Default)]
@@ -89,7 +92,7 @@ impl Rate {
 fn record<T: SizedSample + Sample>(
     d: &Device,
     cfg: StreamConfig,
-    tx: SyncSender<Frame>,
+    tx: SyncSender<(u64, Frame)>,
     failed: Arc<AtomicBool>,
 ) -> Result<Stream, ()>
 where
@@ -100,18 +103,30 @@ where
         return Err(());
     }
     let mut sampler = Rate::default();
+    let mut clock = Clock::default();
+    let mut frame_start = 0;
     let mut frame = [0; 960];
     let mut i = 0;
     d.build_input_stream(
         cfg,
-        move |data: &[T], _| {
+        move |data: &[T], info| {
+            let at = timeline::ticks(info.timestamp().capture);
+            let count = (sampler.phase as u64 + (data.len() / n) as u64 * 48000) / rate as u64;
+            let (mut tick, gap) = clock.begin(at, count);
+            if gap {
+                i = 0;
+            }
             for values in data.chunks_exact(n) {
                 let sample = values.iter().map(|x| f32::from_sample(*x)).sum::<f32>() / n as f32;
                 sampler.feed(sample, rate, |s| {
+                    if i == 0 {
+                        frame_start = tick;
+                    }
+                    tick += 1;
                     frame[i] = s;
                     i += 1;
                     if i == 960 {
-                        let _ = tx.try_send(frame);
+                        let _ = tx.try_send((frame_start, frame));
                         i = 0
                     }
                 })
@@ -144,8 +159,13 @@ impl Capture {
     }
 }
 impl Speaker {
+    pub fn sync_history(&mut self) {
+        self.history.drain(&self.played);
+    }
     pub fn open((id, d): (&str, &Device)) -> Result<Self, ()> {
         let (tx, rx) = sync_channel::<Frame>(4);
+        let (tap_tx, played) = sync_channel(72);
+        let mut tap = Tap::new(tap_tx);
         let error = Arc::new(AtomicBool::new(false));
         let fail = error.clone();
         let mut frame = [0; 960];
@@ -158,7 +178,7 @@ impl Speaker {
         let stream = d
             .build_output_stream(
                 cfg,
-                move |data: &mut [f32], _| {
+                move |data: &mut [f32], info| {
                     data.fill(0.);
                     for pair in data.chunks_exact_mut(2) {
                         if pos == 960 {
@@ -169,6 +189,7 @@ impl Speaker {
                         pair.fill(frame[pos] as f32 / 32768.);
                         pos += 1;
                     }
+                    tap.stereo(timeline::ticks(info.timestamp().playback), data);
                 },
                 move |_| fail.store(true, Ordering::Release),
                 None,
@@ -179,6 +200,8 @@ impl Speaker {
             id: id.into(),
             _stream: stream,
             tx,
+            played,
+            history: History::default(),
             error,
         })
     }

@@ -12,6 +12,7 @@ mod room_budget;
 mod session;
 #[cfg(test)]
 mod tests;
+mod update;
 mod worker;
 use engine::Control;
 use serde_json::{json, Value};
@@ -63,9 +64,17 @@ fn main() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)));
     }
     let app = builder
-        .invoke_handler(tauri::generate_handler![snapshot, action, rendered])
+        .invoke_handler(tauri::generate_handler![
+            snapshot,
+            action,
+            rendered,
+            update::update_status
+        ])
         .setup(move |app| {
             let (core, handle) = Control::start(smoke);
+            let updates = update::Updates::default();
+            updates.start(&core, false);
+            app.manage(updates);
             app.manage(core.clone());
             app.manage(Mutex::new(Some(handle)));
             let menu = Menu::new(app)?;
@@ -218,6 +227,7 @@ fn main() {
             {
                 let _ = handle.join();
             }
+            app.state::<update::Updates>().finish();
         }
     });
 }

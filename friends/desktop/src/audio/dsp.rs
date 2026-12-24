@@ -36,22 +36,30 @@ impl Filter {
         };
         let mut rate = 48000i32;
         let mut enable = 1i32;
-        let mut reduction = -18i32;
+        let mut reduction = if noise { -18i32 } else { 0i32 };
+        let mut residual = -48i32;
+        let mut double_talk = -12i32;
         unsafe {
             if echo {
-                s.echo = speex_echo_state_init(960, 9600);
+                s.echo = speex_echo_state_init(960, 13440);
                 if s.echo.is_null()
                     || speex_echo_ctl(s.echo, 24, ptr::from_mut(&mut rate).cast()) != 0
                 {
                     return Err(());
                 }
             }
-            if noise {
+            if noise || echo {
                 s.noise = speex_preprocess_state_init(960, 48000);
                 if s.noise.is_null()
                     || speex_preprocess_ctl(s.noise, 0, ptr::from_mut(&mut enable).cast()) != 0
                     || speex_preprocess_ctl(s.noise, 18, ptr::from_mut(&mut reduction).cast()) != 0
                     || echo && speex_preprocess_ctl(s.noise, 24, s.echo) != 0
+                    || echo
+                        && speex_preprocess_ctl(s.noise, 20, ptr::from_mut(&mut residual).cast())
+                            != 0
+                    || echo
+                        && speex_preprocess_ctl(s.noise, 22, ptr::from_mut(&mut double_talk).cast())
+                            != 0
                 {
                     return Err(());
                 }
@@ -97,6 +105,69 @@ impl Drop for Filter {
     }
 }
 pub struct Encoder(*mut op::OpusEncoder, i32);
+#[cfg(test)]
+mod echo_tests {
+    use super::*;
+    fn probe(noise: bool, lag: usize) {
+        let mut seed = 17u32;
+        let mut sample = || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            ((seed >> 16) as i16) / 5
+        };
+        let mut dsp = Filter::new(noise, true).unwrap();
+        let mut old = Filter::new(noise, true).unwrap();
+        let x: Vec<_> = (0..960 * 425).map(|_| sample()).collect();
+        let mut input = 0f64;
+        let mut output = 0f64;
+        let mut displaced = 0f64;
+        let mut talk = 0f64;
+        let mut kept = 0f64;
+        let mut last = [0; 960];
+        for n in 18..420 {
+            let pos = n * 960;
+            let far: Frame = x[pos..pos + 960].try_into().unwrap();
+            let near: Frame = std::array::from_fn(|_| if n >= 340 { sample() } else { 0 });
+            let mut data: Frame = std::array::from_fn(|i| {
+                near[i] + x[pos + i - lag] / 2 + x[pos + i - lag - 701] / 6
+            });
+            let mut before = data;
+            if (210..340).contains(&n) {
+                input += power(&data)
+            }
+            dsp.apply(&mut data, &far, 47);
+            let skew = pos + ((n / 5) % 4) * 960;
+            old.apply(&mut before, x[skew..skew + 960].try_into().unwrap(), 47);
+            if (210..340).contains(&n) {
+                output += power(&data);
+                displaced += power(&before)
+            }
+            if n > 357 {
+                talk += power(&last);
+                kept += data
+                    .iter()
+                    .zip(last)
+                    .map(|(v, b)| f64::from(*v) * f64::from(b))
+                    .sum::<f64>();
+            }
+            last = near;
+        }
+        let erle = 10. * (input / output.max(1.)).log10();
+        let skewed = 10. * (input / displaced.max(1.)).log10();
+        eprintln!("case lag={lag} nr={noise} ERLE={erle:.1} dB, shifted={skewed:.1} dB, double talk gain={:.3}",kept/talk);
+        assert!(erle > 12. && erle > skewed + 6.);
+        assert!(kept / talk > 0.24);
+    }
+    fn power(a: &Frame) -> f64 {
+        a.iter().map(|x| f64::from(*x).powi(2)).sum()
+    }
+    #[test]
+    fn residual_and_double_talk() {
+        for lag in [350, 2450, 5280] {
+            probe(false, lag);
+            probe(true, lag)
+        }
+    }
+}
 impl Encoder {
     pub fn new() -> Result<Self, ()> {
         unsafe {

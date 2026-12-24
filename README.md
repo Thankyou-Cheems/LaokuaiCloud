@@ -1,8 +1,8 @@
 # 唠蒯 · 好友联机
 
-[Windows x64 预发布版 10](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.10) · [使用说明](friends/desktop/使用说明.txt) · [源码与构建](friends/desktop/README.md)
+[官网](https://voice.ruikang.wang/) · [Windows x64 预发布版 11](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.11) · [使用说明](friends/desktop/使用说明.txt) · [源码与构建](friends/desktop/README.md)
 
-10 使用 Rust 处理 Windows 组网、音频、会话和托盘，界面采用 Tauri 2 和 React。只需 Windows x64 和 WebView2。请在新目录解压，运行 Laokuai.exe，首次重新输入群密码。
+11 版改进外放回声消除，加入签名验证和增量更新。旧版请先手动下载一次。需要 Windows x64 和 WebView2。请在新目录解压，运行 Laokuai.exe，首次加入时输入群主提供的群密码。
 
 在 Windows 上和朋友玩局域网游戏。群内共用一个游戏网络，语音分三个房间。进房默认静音，换房和退出语音都保留游戏连接。
 

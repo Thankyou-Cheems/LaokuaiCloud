@@ -1,4 +1,6 @@
-# 唠蒯 10 · Windows x64
+# 唠蒯 11 · Windows x64
+
+11 版按声卡的播放和采集时间对齐回声参考，按实际输出记录静音和缺帧。回声消除可在关闭降噪时独立工作。客户端内置[签名更新](../updates/README.md)，在退出后切换版本。实机外放和多人同时讲话仍需在实际房间验证。
 
 [使用说明](使用说明.txt) · [群管理](../control/README.md) · [节点部署](../README.md)
 
@@ -18,7 +20,7 @@
 
 ~~~powershell
 ./friends/desktop/package.ps1
-./friends/desktop/verify.ps1 -Zip .local/Laokuai-Friends-10-win-x64.zip
+./friends/desktop/verify.ps1 -Zip .local/Laokuai-Friends-11-win-x64.zip
 ~~~
 
 package.ps1 会执行群管理测试、界面构建、Rust 构建与测试，按白名单打包并解压自检。verify.ps1 使用隔离配置启动隐藏窗口和真实音频进程，验证界面重载、配置往返和合成音频。在隔离目录用 --prepare 校验内置组件释放、损坏修复和独立路径。不会启动真实组网。手动运行 Rust 测试时将 LK_TEST_BINARY 指向同一源码构建的 Laokuai.exe。
