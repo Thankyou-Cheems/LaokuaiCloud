@@ -4,11 +4,14 @@ import {resolve} from 'node:path';
 import dgram from 'node:dgram';
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
-const root=resolve(import.meta.dirname,'../.local/dist271/easytier-windows-x86_64');
+const compat=process.argv.includes('--compat');
+const root=resolve(import.meta.dirname,compat?'../.local/embedded10':'../.local/dist271/easytier-windows-x86_64');
+const binary=kind=>resolve(root,(compat?'laokuai':'easytier')+'-'+kind+'.exe');
 const bench=process.argv.includes('--bench');
 const direct=process.argv.includes('--direct');
 const secret=process.env.LK_TEST_SECRET || randomBytes(18).toString('hex');
 const foreign='lk-friends-v1', endpoint=process.env.LK_TEST_SECRET?'tcp://124.221.119.113:11015':null;
+if(compat&&(direct||endpoint||bench))throw Error('Run --compat separately with a random local group');
 const children=[];
 function start(i,key=secret,peer){
  const rpc=29131+i;
@@ -16,15 +19,17 @@ function start(i,key=secret,peer){
  if(i)args.splice(-2,2,'--default-protocol','udp','--listeners','udp://127.0.0.1:0','--lazy-p2p','false');
  if(i)args.push('--private-mode','true','--ipv4','10.203.217.'+(210+i)+'/24','--dev-name','Laokuai-Friends','--peers',peer||endpoint||'udp://127.0.0.1:29031','--disable-relay-data','true');
  else args.push('--private-mode','true','--relay-network-whitelist',foreign,'--foreign-relay-bps-limit','375000','--instance-recv-bps-limit','375000');
- if((bench||direct)&&i){
+ if(compat&&i===1)args.push('--disable-udp-hole-punching','true');
+ if(compat&&i===2)args.splice(args.indexOf('--disable-p2p'),2);
+ if((bench||direct||compat)&&i){
    if(i===1)args.push('--port-forward','udp://127.0.0.1:29601/10.203.217.212:29602');
  }
- const child=spawn(resolve(root,'easytier-core.exe'),args,{cwd:root,env:{...process.env,ET_NETWORK_SECRET:key},windowsHide:true,stdio:['ignore','ignore','pipe']});
+ const child=spawn(binary('core'),args,{cwd:root,env:{...process.env,ET_NETWORK_SECRET:key},windowsHide:true,stdio:['ignore','ignore','pipe']});
  children.push(child);
  let emitted=false;
  child.stderr.on('data',chunk=>{if(emitted||i!==1)return;
  const text=String(chunk);if(text.includes('reconnect_result=')){emitted=true;console.log('connector',text.match(/reconnect_result=(Ok|Err)[^\n]{0,135}/)?.[0]?.replaceAll(key,'***'))}});
- return (query='peer')=>JSON.parse(execFileSync(resolve(root,'easytier-cli.exe'),['-p','127.0.0.1:'+rpc,'-o','json',query],{windowsHide:true,timeout:3000,stdio:['ignore','pipe','ignore']}));
+ return (query='peer')=>JSON.parse(execFileSync(binary('cli'),['-p','127.0.0.1:'+rpc,'-o','json',query],{windowsHide:true,timeout:3000,stdio:['ignore','pipe','ignore']}));
 }
 try{
  if((bench||direct)&&endpoint||direct&&bench)throw Error('local checks must run separately');
@@ -54,7 +59,7 @@ try{
   }
  }
  assert.ok(ok,'no expected path');
- if(direct){
+ if(direct||compat){
    const send=dgram.createSocket('udp4'),sink=dgram.createSocket('udp4');
    const packets=[64,512,1200].map(n=>randomBytes(n)),seen=new Set();
    sink.on('message',p=>{if(packets.some(q=>p.equals(q)))seen.add(p.length)});
@@ -64,8 +69,8 @@ try{
        for(const packet of packets)send.send(packet,29601,'127.0.0.1');
        await wait(100);
      }
-     assert.equal(seen.size,3,'direct UDP payload sizes');
-     console.log('Passed: direct game-like UDP payloads',...seen);
+     assert.equal(seen.size,3,'UDP payload sizes');
+     console.log('Passed:',compat?'pinned compatibility relay':'direct','UDP payloads',...seen);
    }finally{send.close();sink.close()}
  }
  if(bench){

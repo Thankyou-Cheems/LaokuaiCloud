@@ -231,16 +231,19 @@ function Switch({
   value,
   onChange,
   children,
+  disabled,
 }: {
   value: boolean;
   onChange: (v: boolean) => void;
   children: React.ReactNode;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       className="switch"
       role="switch"
+      disabled={disabled}
       aria-checked={value}
       onClick={() => onChange(!value)}
     >
@@ -258,10 +261,13 @@ function Keys({
   act: Act;
   close: () => void;
 }) {
-  const [keys, setKeys] = useState(cfg.bindings),
+  const [keys, setKeys] = useState([...cfg.bindings, cfg.mode_key]),
+    [free, setFree] = useState(cfg.hands_free),
     [pending, setPending] = useState(-1);
   const duplicate = keys.some((k, i) => !!k && keys.indexOf(k) !== i);
+  const needsHoldKey = !!keys[6] && !keys[5];
   const set = (i: number, k: number) => {
+    if (i === 5 && !k) setFree(false);
     setKeys((prev) => prev.map((v, n) => (n === i ? k : v)));
     setPending(-1);
   };
@@ -294,7 +300,7 @@ function Keys({
   }, [pending]);
   return (
     <>
-      <p>编辑期间保持静音。可组合 Ctrl、Alt、Shift，支持鼠标中键和侧键。</p>
+      <p>设置时保持麦克风开关状态。可组合 Ctrl、Alt、Shift，支持鼠标中键和侧键。</p>
       {[
         "丝瓜模式 · 触发键 1",
         "丝瓜模式 · 触发键 2",
@@ -302,6 +308,7 @@ function Keys({
         "切换麦克风",
         "切换收听",
         "按住说话",
+        "切换说话模式",
       ].map((l, i) => (
         <div className="key" key={l}>
           <span>{l}</span>
@@ -316,11 +323,21 @@ function Keys({
           </button>
         </div>
       ))}
+      {!!keys[5] && (
+        <Switch value={free} onChange={setFree}>
+          <Mic /> 自由说话
+        </Switch>
+      )}
+      <p>{needsHoldKey ? "请先绑定「按住说话」，或清除模式切换键。" :
+        !keys[5] ? "当前为自由说话。绑定「按住说话」后可在两种模式间切换。" :
+        (free ? "麦克风开启时，直接说话即可。" : "麦克风开启后，按住 " + label(keys[5]) + " 说话。") +
+        (keys[6] ? "按 " + label(keys[6]) + " 切换模式，不会解除静音。" : "")}</p>
       {duplicate && <p className="risk">按键重复，请重新设置。</p>}
       <div className="pair">
         <button
           onClick={() => {
-            setKeys(initial.cfg.bindings);
+            setKeys([...initial.cfg.bindings, 0]);
+            setFree(false);
             setPending(-1);
           }}
         >
@@ -328,9 +345,9 @@ function Keys({
         </button>
         <button
           className="gold"
-          disabled={duplicate || pending !== -1}
+          disabled={duplicate || needsHoldKey || pending !== -1}
           onClick={() => {
-            act("config", { bindings: keys });
+            act("config", { bindings: keys.slice(0, 6), mode_key: keys[6], hands_free: !!keys[5] && free });
             close();
           }}
         >
@@ -355,6 +372,7 @@ function Settings({
     online = s.status !== "idle";
   const [device, setDevice] = useState(c.device),
     [magic, setMagic] = useState(c.magic),
+    [relayMode, setRelayMode] = useState(c.relay_mode),
     [broadcast, setBroadcast] = useState(c.broadcast);
   const input = pane === "input";
   const [slider, setSlider] = useState<number | null>(null);
@@ -403,15 +421,16 @@ function Settings({
             <p>收进托盘后联机、语音和麦克风保持原状态。</p>
             <div className="line" />
             <Switch
-              value={c.assist}
+              value={!relayMode && c.assist}
+              disabled={relayMode}
               onChange={(assist) => act("config", { assist })}
             >
               <Link /> 同房互助转发
             </Switch>
             <p>
-              仅在语音房内，为同房队友转发加密语音和虚拟局域网流量。优先直连，关闭后也不再借用队友线路。
+              {relayMode ? "加速器兼容模式下暂停互助转发。" : "仅在语音房内，为同房队友转发加密语音和虚拟局域网流量。优先直连，关闭后也不再借用队友线路。"}
             </p>
-            {c.assist && (
+            {c.assist && !relayMode && (
               <>
                 <label>
                   转发上传上限 <span>{slider ?? c.upload} kbps</span>
@@ -467,6 +486,12 @@ function Settings({
                 : "输入 2–24 位英文字母、数字或中间的短横线"}
             </p>
             <fieldset disabled={online}>
+              <Switch value={relayMode} onChange={setRelayMode}>
+                <ShieldCheck /> 加速器兼容模式
+              </Switch>
+              <p>
+                开加速器后声音断续时可试用。暂停自动打洞，语音和游戏都改走中继，延迟可能增加。
+              </p>
               <Switch value={magic} onChange={setMagic}>
                 <Globe2 />
                 MagicDNS
@@ -485,13 +510,13 @@ function Settings({
               </p>
             </fieldset>
             {online ? (
-              <p>修改设备名、域名或搜房辅助需先断开联机。</p>
+              <p>修改兼容模式、设备名、域名或搜房辅助需先断开联机。</p>
             ) : (
               <button
                 disabled={!valid}
                 className="gold wide"
                 onClick={() => {
-                  act("config", { device, magic, broadcast });
+                  act("config", { device, magic, broadcast, relay_mode: relayMode });
                   close();
                 }}
               >
@@ -855,10 +880,16 @@ function App() {
   useEffect(() => {
     let alive = true,
       t = 0;
+    let revision: number | undefined;
     async function poll() {
       try {
-        let state = await get();
+        let state = await get(revision);
         if (!alive) return;
+        if (!state) {
+          t = window.setTimeout(poll, document.hidden ? 1000 : 180);
+          return;
+        }
+        revision = state.revision;
         if (
           state.smoke &&
           state.status === "idle" &&
@@ -889,9 +920,10 @@ function App() {
         set(state);
         setErr("");
       } catch {
+        revision = undefined;
         setErr("界面与核心通信中断，正在重试。");
       }
-      if (alive) t = window.setTimeout(poll, 180);
+      if (alive) t = window.setTimeout(poll, document.hidden ? 1000 : 180);
     }
     if (isDemo)
       import("./fixture").then((f) => {
@@ -936,16 +968,16 @@ function App() {
     : s.deaf
       ? "已关闭收听"
       : s.muted
-        ? "麦克风已静音"
+        ? c.bindings[5] ? "已静音 · " + (c.hands_free ? "自由说话" : "按键说话") : "麦克风已静音"
         : s.levels.blocked
           ? "丝瓜模式暂停"
           : !s.levels.playing
             ? "等待同房成员或设备"
             : s.levels.talking
               ? "正在说话"
-              : c.bindings[5]
+              : c.bindings[5] && !c.hands_free
                 ? "按住 " + label(c.bindings[5]) + " 说话"
-                : "麦克风已开";
+                : "自由说话";
   const Self = s.deaf
     ? HeadphoneOff
     : s.muted
@@ -1169,7 +1201,7 @@ function App() {
         </nav>
         <div className={"banner " + (s.hub ? "active" : "")}>
           <Link />
-          {state}
+          {state}{c.relay_mode && online ? " · 加速器兼容" : ""}
           <span>
             {online
               ? (inside && room ? "同房" : "全群") +

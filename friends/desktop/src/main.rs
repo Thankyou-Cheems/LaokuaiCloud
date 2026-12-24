@@ -24,12 +24,8 @@ use tauri::{
 };
 
 #[tauri::command]
-fn snapshot(core: State<'_, Control>) -> Value {
-    let mut state = core.view.lock().unwrap().clone();
-    if core.smoke {
-        state["smoke"] = json!(true);
-    }
-    state
+fn snapshot(core: State<'_, Control>, revision: Option<u64>) -> Option<Value> {
+    core.read_view(revision)
 }
 #[tauri::command]
 fn action(core: State<'_, Control>, op: String, value: Value) -> Result<(), String> {

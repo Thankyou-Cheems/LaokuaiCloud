@@ -126,6 +126,7 @@ struct Launch {
     host: String,
     dns: bool,
     broadcast: bool,
+    relay_mode: bool,
     key: String,
 }
 impl Launch {
@@ -146,6 +147,9 @@ impl Launch {
         }
         if self.broadcast {
             args.push_str(" --enable-udp-broadcast-relay true")
+        }
+        if self.relay_mode {
+            args.push_str(" --disable-p2p true --disable-udp-hole-punching true");
         }
         args.push_str(" --peers udp://124.221.119.113:3478 tcp://124.221.119.113:11015 --console-log-level error");
         Ok(args.split_whitespace().map(String::from).collect())
@@ -365,6 +369,7 @@ fn start(profile: &mut Profile, v: &Value) -> Result<Link, String> {
         host: cfg.device.clone(),
         dns: cfg.magic,
         broadcast: cfg.broadcast,
+        relay_mode: cfg.relay_mode,
         key,
     };
     let ticket = data(&token).map_err(|_| "没有可用的数据目录。")?;
@@ -560,6 +565,7 @@ fn pinned_ip_and_routes() {
         host: "game-17".into(),
         dns: true,
         broadcast: false,
+        relay_mode: false,
         key: "a".repeat(24),
     };
     let args = launch.args().unwrap().join(" ");
@@ -568,6 +574,7 @@ fn pinned_ip_and_routes() {
             && !args.contains(&launch.key)
             && !args.contains("dhcp")
     );
+    assert!(!args.contains("--disable-p2p"));
     let routes = vec![
         json!({"cost":"Local","hostname":"game-17","ipv4":"10.203.217.17"}),
         json!({"cost":"p2p","hostname":"game-19","ipv4":"10.203.217.19","id":123}),
@@ -575,4 +582,13 @@ fn pinned_ip_and_routes() {
     let view = route_view(&routes, launch.ip(), "game-17", true);
     assert_eq!(view["peers"][0]["route"], 1);
     assert_eq!(view["ip"], "10.203.217.17");
+    let compatible = Launch {
+        relay_mode: true,
+        ..launch
+    }
+    .args()
+    .unwrap()
+    .join(" ");
+    assert!(compatible.contains("--disable-p2p true --disable-udp-hole-punching true"));
+    assert!(compatible.contains("--peers udp://") && compatible.contains("tcp://"));
 }

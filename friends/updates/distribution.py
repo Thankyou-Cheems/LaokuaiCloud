@@ -145,9 +145,11 @@ def prepare_draft(n, folder, hashes):
     versions = editions()
     require(max(versions) <= n and n - 1 in versions and not versions[n - 1], "GitHub release drift")
     if n not in versions:
+        notes = HERE / "notes" / f"{n}.md"
+        changes = notes.read_text(encoding="utf-8").strip() + "\n\n" if notes.is_file() else ""
         gh("create", tag(n), "--draft", "--verify-tag", "--prerelease",
            "--title", f"唠蒯 · 好友联机测试版 {n:02}",
-           "--notes", f"Windows x64 测试版 {n:02}。11 版起可在客户端左上角检查更新，退出程序后安装。"
+           "--notes", changes + f"Windows x64 测试版 {n:02}。11 版起可在客户端左上角检查更新，退出程序后安装。"
            "10 版及更早版本请手动下载 ZIP，退出旧版后解压到新目录。保留原来的设备身份。"
            "\n\n[官网及备用下载](https://voice.ruikang.wang/) · "
            f"[使用说明]({GITHUB}/blob/{tag(n)}/friends/desktop/使用说明.txt)")

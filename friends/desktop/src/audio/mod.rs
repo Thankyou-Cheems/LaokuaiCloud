@@ -14,13 +14,15 @@ use std::{
     collections::{HashMap, VecDeque},
     sync::{
         atomic::Ordering,
-        mpsc::{Receiver, RecvTimeoutError},
+        mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
     },
     time::{Duration, Instant},
 };
 struct Audio {
     cfg: Config,
     ports: Ports,
+    rescan: SyncSender<()>,
+    devices: Receiver<Ports>,
     members: HashMap<String, Member>,
     epoch: u64,
     room: u64,
@@ -39,16 +41,28 @@ struct Audio {
     hold: u64,
     blocked: bool,
     talking: bool,
-    down: [bool; 2],
+    down: [bool; 3],
+    editing: bool,
     last: u64,
     retry: u64,
     deadline: u64,
 }
 impl Audio {
     fn new() -> Self {
+        let (rescan, requests) = mpsc::sync_channel(1);
+        let (results, devices) = mpsc::sync_channel(1);
+        std::thread::spawn(move || {
+            while requests.recv().is_ok() {
+                if results.send(Ports::scan()).is_err() {
+                    break;
+                }
+            }
+        });
         Self {
             cfg: Config::default(),
             ports: Ports::scan(),
+            rescan,
+            devices,
             members: HashMap::new(),
             epoch: 0,
             room: 0,
@@ -67,7 +81,8 @@ impl Audio {
             hold: 0,
             blocked: false,
             talking: false,
-            down: [false; 2],
+            down: [false; 3],
+            editing: false,
             last: 0,
             retry: 0,
             deadline: 0,
@@ -132,13 +147,25 @@ impl Audio {
                 self.room = room;
                 self.deaf = deaf;
                 self.epoch = epoch;
+                let editing = v["edit"] == true;
+                if editing != self.editing
+                    || cfg.bindings != self.cfg.bindings
+                    || cfg.mode_key != self.cfg.mode_key
+                {
+                    self.down.fill(true);
+                }
+                self.editing = editing;
                 self.cfg = cfg;
                 self.muted =
                     v["muted"] != false || room == 0 || deaf || self.trial.is_some() || self.play;
                 if self.muted && self.trial.is_none() {
                     self.stop_input()
                 }
-                self.rate = if v["rate"] == 16000 { 16000 } else { 24000 };
+                self.rate = match v["rate"].as_u64() {
+                    Some(16000) => 16000,
+                    Some(32000) => 32000,
+                    _ => 24000,
+                };
                 let Some(list) = v["members"].as_array() else {
                     return;
                 };
@@ -191,15 +218,26 @@ impl Audio {
             _ => {}
         }
     }
-    fn scan(&mut self) {
-        self.ports = Ports::scan();
-        emit(json!({"kind":"devices","ports":self.ports.view()}))
+    fn scan(&self) {
+        let _ = self.rescan.try_send(());
     }
     fn keys(&mut self, now: u64) {
-        for i in 0..2 {
-            let down = pressed(self.cfg.bindings[3 + i], false);
-            if down && !self.down[i] && self.room > 0 && !self.play && self.trial.is_none() {
-                emit(json!({"kind":"shortcut","key":if i==0{"mic"}else{"deaf"}}))
+        let keys = [
+            self.cfg.bindings[3],
+            self.cfg.bindings[4],
+            self.cfg.mode_key,
+        ];
+        for (i, key) in keys.into_iter().enumerate() {
+            let down = pressed(key, false);
+            if down
+                && !self.down[i]
+                && !self.editing
+                && self.room > 0
+                && !self.play
+                && self.trial.is_none()
+            {
+                let action = ["mic", "deaf", "talk_mode"][i];
+                emit(json!({"kind":"shortcut","key":action}))
             }
             self.down[i] = down;
         }
@@ -294,7 +332,8 @@ impl Audio {
                     self.talking = voice
                         && !self.blocked
                         && !self.muted
-                        && (self.cfg.bindings[5] == 0 || pressed(self.cfg.bindings[5], false));
+                        && (!self.cfg.push_to_talk()
+                            || !self.editing && pressed(self.cfg.bindings[5], false));
                     if self.talking {
                         let data = self.encoder.as_mut().ok_or(())?.encode(&f, self.rate)?;
                         emit(
@@ -335,8 +374,9 @@ impl Audio {
 pub fn run(rx: Receiver<Value>) {
     let mut a = Audio::new();
     let start = Instant::now();
-    let (mut tick, mut scan, mut report, mut keys) = (0, 0, 0, 0);
+    let (mut tick, mut scan, mut report, mut keys) = (0, 2500, 0, 0);
     emit(json!({"kind":"ready"}));
+    emit(json!({"kind":"devices","ports":a.ports.view()}));
     loop {
         let now = start.elapsed().as_millis() as u64;
         if now >= keys {
@@ -352,6 +392,12 @@ pub fn run(rx: Receiver<Value>) {
         if now >= scan {
             a.scan();
             scan = now + 2500
+        }
+        if let Ok(ports) = a.devices.try_recv() {
+            if ports.view() != a.ports.view() {
+                emit(json!({"kind":"devices","ports":ports.view()}));
+            }
+            a.ports = ports;
         }
         if now >= report {
             a.report(now);

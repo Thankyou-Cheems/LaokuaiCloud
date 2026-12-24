@@ -44,6 +44,9 @@ pub struct Config {
     pub threshold: u8,
     pub master: u8,
     pub bindings: [u16; 6],
+    pub mode_key: u16,
+    pub hands_free: bool,
+    pub relay_mode: bool,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -66,10 +69,16 @@ impl Default for Config {
             threshold: 47,
             master: 100,
             bindings: [66, 71, 86, 0, 0, 0],
+            mode_key: 0,
+            hands_free: false,
+            relay_mode: false,
         }
     }
 }
 impl Config {
+    pub fn push_to_talk(&self) -> bool {
+        self.bindings[5] != 0 && !self.hands_free
+    }
     pub fn valid(&self) -> bool {
         host_ok(&self.device)
             && (256..=8192).contains(&self.upload)
@@ -77,12 +86,18 @@ impl Config {
             && self.output.len() < 1024
             && (25..=65).contains(&self.threshold)
             && self.master <= 150
-            && self.bindings.iter().enumerate().all(|(i, &k)| {
-                k == 0
-                    || k <= 2047
-                        && matches!(k&255,4..=15|19..=26|28..=90|93..=159|166..=254)
-                        && !self.bindings[..i].contains(&k)
-            })
+            && (self.mode_key == 0 || self.bindings[5] != 0)
+            && self
+                .bindings
+                .iter()
+                .chain([&self.mode_key])
+                .enumerate()
+                .all(|(i, &k)| {
+                    k == 0
+                        || k <= 2047
+                            && matches!(k&255,4..=15|19..=26|28..=90|93..=159|166..=254)
+                            && !self.bindings[..i].contains(&k)
+                })
     }
 }
 
@@ -138,6 +153,34 @@ impl Link {
         };
         ((age <= 3200).then_some(self.rtt.round() as u32), loss)
     }
+}
+
+#[test]
+fn stable_direct_audio_only_after_good_replies() {
+    let mut s = Session::bind(Ipv4Addr::new(127, 0, 0, 216), "甲".into()).unwrap();
+    let ip = Ipv4Addr::new(127, 0, 0, 215);
+    s.join(1);
+    s.routes(
+        vec![Route {
+            ip,
+            id: "2".into(),
+            host: "lk-2".into(),
+            route: 1,
+        }],
+        0,
+    );
+    let p = s.peers.get_mut(&ip).unwrap();
+    p.room = 1;
+    p.seen = Some(0);
+    for n in 0..5 {
+        p.link.begin(n, n as u64 * 950);
+        p.link.reply(n, n as u64 * 950 + 30);
+    }
+    assert_eq!(s.rate(3900), 32000);
+    s.peers.get_mut(&ip).unwrap().link.record(false);
+    assert_eq!(s.rate(4000), 24000);
+    s.peers.get_mut(&ip).unwrap().addr.route = 2;
+    assert_eq!(s.rate(4100), 16000);
 }
 
 #[derive(Clone, Deserialize)]
@@ -299,10 +342,21 @@ impl Session {
             .collect()
     }
     pub fn rate(&self, now: u64) -> u32 {
-        if self.peers.values().any(|p| {
-            p.can_hear(self.room.id) && p.addr.route == 2 && now.saturating_sub(p.route_at) <= 5500
-        }) {
-            16000
+        let mut listeners = 0;
+        let mut stable = true;
+        for peer in self.peers.values().filter(|p| p.can_hear(self.room.id)) {
+            listeners += 1;
+            let fresh = now.saturating_sub(peer.route_at) <= 5500;
+            if fresh && peer.addr.route == 2 {
+                return 16000;
+            }
+            stable &= fresh
+                && peer.addr.route == 1
+                && matches!(peer.link.metrics(now), (Some(0..=120), Some(0)))
+                && peer.link.jitter <= 15.;
+        }
+        if listeners != 0 && stable {
+            32000
         } else {
             24000
         }

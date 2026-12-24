@@ -19,6 +19,9 @@ export type Config = {
   threshold: number;
   master: number;
   bindings: number[];
+  mode_key: number;
+  hands_free: boolean;
+  relay_mode: boolean;
 };
 export type Peer = {
   ip: string;
@@ -38,6 +41,7 @@ export type Peer = {
 };
 export type MemberRole = { slot: number; role: number; muted: boolean };
 export type Snapshot = {
+  revision?: number;
   relay?: {
     ready: boolean;
     active: number;
@@ -90,6 +94,9 @@ export const initial: Snapshot = {
     threshold: 47,
     master: 100,
     bindings: [66, 71, 86, 0, 0, 0],
+    mode_key: 0,
+    hands_free: false,
+    relay_mode: false,
   },
   message: "",
   ip: null,
@@ -105,7 +112,8 @@ export const initial: Snapshot = {
   levels: {},
 };
 export const native = isTauri();
-export const get = () => invoke<Snapshot>("snapshot");
+export const get = (revision?: number) =>
+  invoke<Snapshot | null>("snapshot", { revision: revision ?? null });
 export const done = () => invoke("rendered");
 export const send = (op: string, value: unknown = null) =>
   invoke("action", { op, value });

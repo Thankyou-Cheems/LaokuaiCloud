@@ -19,6 +19,18 @@ pub struct Control {
     pub view: Arc<Mutex<Value>>,
 }
 impl Control {
+    pub fn read_view(&self, revision: Option<u64>) -> Option<Value> {
+        let current = self.view.lock().unwrap();
+        if revision.is_some() && current["revision"].as_u64() == revision {
+            return None;
+        }
+        let mut result = current.clone();
+        if self.smoke {
+            result["smoke"] = json!(true);
+        }
+        Some(result)
+    }
+
     pub fn start(smoke: bool) -> (Self, thread::JoinHandle<()>) {
         let (tx, rx) = mpsc::sync_channel(128);
         let view = Arc::new(Mutex::new(json!({"status":"boot"})));
@@ -136,7 +148,7 @@ impl Engine {
         self.send_audio(json!({"op":"sync","cfg":self.cfg,
        "members":state.map(Session::members).unwrap_or_default(),"room":room.map_or(0,|v|v.id),
        "epoch":room.map_or(0,|v|v.epoch),"rate":state.map_or(24000,|v|v.rate(self.now)),
-       "muted":room.is_none_or(|v|v.muted),"deaf":room.is_some_and(|v|v.deaf)}));
+       "muted":room.is_none_or(|v|v.muted),"deaf":room.is_some_and(|v|v.deaf),"edit":self.edit}));
         self.dirty = false;
     }
     fn changed(&mut self, cue: Option<u8>) {
@@ -189,7 +201,11 @@ impl Engine {
             self.info("请填写群主提供的完整群密码。");
             return;
         }
-        self.bridge = assist::Bridge::new();
+        self.bridge = if self.cfg.relay_mode {
+            None
+        } else {
+            assist::Bridge::new()
+        };
         if self
             .net
             .send(json!({"op":"start","cfg":self.cfg,"password":pw,"bridge":self.bridge.as_ref().map(assist::Bridge::connection)}))
@@ -258,9 +274,16 @@ impl Engine {
             }
             "edit" => {
                 self.edit = v == true;
-                if self.edit {
-                    self.mute("编辑按键期间已静音。")
-                }
+                self.dirty = true;
+            }
+            "talk_mode" if !self.edit && self.cfg.bindings[5] != 0 => {
+                let free = !self.cfg.hands_free;
+                self.action("config", json!({"hands_free":free}));
+                self.info(if free {
+                    "已切换到自由说话。"
+                } else {
+                    "已切换到按键说话。"
+                });
             }
             "volume" => {
                 if let (Some(x), Ok(ip), Some(n)) = (
@@ -291,6 +314,7 @@ impl Engine {
                     return;
                 }
                 if (cfg.magic != self.cfg.magic
+                    || cfg.relay_mode != self.cfg.relay_mode
                     || cfg.device != self.cfg.device
                     || cfg.broadcast != self.cfg.broadcast)
                     && self.status != "idle"
@@ -322,7 +346,11 @@ impl Engine {
             }
             "copy" => self.address(s(&v["ip"]), v["dns"] == true),
             "diagnostics" => {
-                let mut log = String::from("唠蒯 10 / EasyTier 2.7.1\r\n");
+                let mut log = format!(
+                    "唠蒯 {} / EasyTier 2.7.1\r\nrelay_mode={}\r\n",
+                    env!("CARGO_PKG_VERSION_PRE"),
+                    self.cfg.relay_mode
+                );
                 if let Some(bridge) = &self.bridge {
                     log.push_str(&format!(
                         "assist={} cap_kbps={} relay={}\r\n",
@@ -579,19 +607,17 @@ impl Engine {
         }
     });
         x.pulse(self.now, false);
-        let current: BTreeSet<_> = x
-            .peers
-            .values()
-            .filter(|p| p.online() && p.room == x.room.id && p.room > 0)
-            .map(|p| p.addr.ip)
-            .collect();
-        if current != self.online {
-            if current.is_empty() {
-                x.room.mute(true);
-            }
+        let in_room = |p: &Peer| p.online() && p.room == x.room.id && p.room > 0;
+        let before = self.online.len();
+        self.online
+            .retain(|ip| x.peers.get(ip).is_some_and(in_room));
+        let left = self.online.len() != before;
+        let mut entered = false;
+        for p in x.peers.values().filter(|p| in_room(p)) {
+            entered |= self.online.insert(p.addr.ip);
+        }
+        if entered || left {
             let alert = !x.room.deaf && self.now >= self.last_cue + 1200;
-            let entered = current.difference(&self.online).next().is_some();
-            self.online = current;
             self.dirty = true;
             if alert {
                 self.cue(if entered { 2 } else { 3 });
@@ -668,7 +694,7 @@ impl Engine {
                 next = self.now + 500;
             }
             if self.now >= refresh {
-                *view.lock().unwrap() = self.snapshot();
+                update_view(view, self.snapshot());
                 refresh = self.now + 150;
             }
             thread::sleep(Duration::from_millis(if self.session.is_some() {
@@ -689,6 +715,20 @@ impl Engine {
         self.net.wait(13);
     }
 }
+
+fn update_view(view: &Mutex<Value>, mut state: Value) {
+    let mut current = view.lock().unwrap();
+    let revision = current["revision"].as_u64().unwrap_or(0);
+    state["revision"] = json!(revision);
+    if state != *current {
+        state["revision"] = json!(revision + 1);
+        *current = state;
+    }
+}
+
+#[cfg(test)]
+#[path = "voice_tests.rs"]
+mod voice_tests;
 
 #[cfg(test)]
 #[test]

@@ -178,16 +178,26 @@ impl Encoder {
                 ptr::null_mut(),
             );
             if p.is_null() {
-                Err(())
-            } else {
-                Ok(Self(p, 0))
+                return Err(());
             }
+            let encoder = Self(p, 0);
+            if op::opus_encoder_ctl(p, op::OPUS_SET_INBAND_FEC_REQUEST as i32, 1i32) != 0 {
+                return Err(());
+            }
+            Ok(encoder)
         }
     }
     pub fn encode(&mut self, f: &Frame, rate: i32) -> Result<Vec<u8>, ()> {
         unsafe {
             if rate != self.1 {
-                if op::opus_encoder_ctl(self.0, op::OPUS_SET_BITRATE_REQUEST as i32, rate) != 0 {
+                let loss = if rate >= 32000 { 2i32 } else { 10i32 };
+                if op::opus_encoder_ctl(self.0, op::OPUS_SET_BITRATE_REQUEST as i32, rate) != 0
+                    || op::opus_encoder_ctl(
+                        self.0,
+                        op::OPUS_SET_PACKET_LOSS_PERC_REQUEST as i32,
+                        loss,
+                    ) != 0
+                {
                     return Err(());
                 }
                 self.1 = rate;
@@ -222,9 +232,9 @@ impl Decoder {
             Some(Self(p))
         }
     }
-    fn play(&mut self, data: Option<&Vec<u8>>, out: &mut Frame) -> bool {
+    fn play(&mut self, data: Option<&Vec<u8>>, fec: bool, out: &mut Frame) -> bool {
         let (p, n) = data.map_or((ptr::null(), 0), |v| (v.as_ptr(), v.len() as i32));
-        unsafe { op::opus_decode(self.0, p, n, out.as_mut_ptr(), 960, 0) == 960 }
+        unsafe { op::opus_decode(self.0, p, n, out.as_mut_ptr(), 960, fec as i32) == 960 }
     }
 }
 pub struct Member {
@@ -242,6 +252,10 @@ pub struct Member {
     gaps: u8,
     decoder: Option<Decoder>,
 }
+#[cfg(test)]
+#[path = "playout_tests.rs"]
+mod playout_tests;
+
 impl Member {
     pub fn new(id: String) -> Self {
         Self {
@@ -274,13 +288,15 @@ impl Member {
         if now.saturating_sub(self.last) > 450 {
             self.reset()
         }
-        if self.next.is_some_and(|n| seq < n) || self.frames.contains_key(&seq) {
+        if self.next.is_some_and(|n| seq.wrapping_sub(n) < 0) || self.frames.contains_key(&seq) {
             return;
         }
-        if self.frames.len() >= 8 {
-            self.reset()
-        }
         self.frames.insert(seq, data);
+        if self.frames.len() > 8 {
+            self.frames.pop_first();
+            self.next = self.frames.keys().next().copied();
+            self.gaps = 0;
+        }
         self.last = now;
     }
     fn level(&mut self, pcm: &Frame, balance: bool) -> f32 {
@@ -327,23 +343,34 @@ impl Member {
     }
     pub fn mix(&mut self, bus: &mut [f32; 960], balance: bool, now: u64) {
         if self.next.is_none() {
-            if self.frames.len() < 3 && now.saturating_sub(self.last) < 65 {
+            if self.frames.is_empty() || self.frames.len() < 2 && now.saturating_sub(self.last) < 40
+            {
                 return;
             }
             self.next = self.frames.keys().next().copied();
         }
         let Some(n) = self.next else { return };
         let data = self.frames.remove(&n);
-        if data.is_none() {
+        let following = n.wrapping_add(1);
+        if data.is_some() {
+            self.gaps = 0;
+            self.next = Some(following);
+        } else {
             self.gaps += 1;
-            if self.gaps > 2 {
+            if self.gaps > 3 {
                 self.next = None;
+                self.gaps = 0;
                 return;
             }
-        } else {
-            self.gaps = 0;
+            // 空队列可能是整批延迟。看到后续帧才跳过缺失的序号。
+            if !self.frames.is_empty() {
+                self.next = Some(following);
+            }
         }
-        self.next = Some(n.wrapping_add(1));
+        let repair = data
+            .is_none()
+            .then(|| self.frames.get(&following))
+            .flatten();
         if self.decoder.is_none() {
             self.decoder = Decoder::new();
         }
@@ -351,7 +378,7 @@ impl Member {
         if !self
             .decoder
             .as_mut()
-            .is_some_and(|d| d.play(data.as_ref(), &mut frame))
+            .is_some_and(|d| d.play(data.as_ref().or(repair), repair.is_some(), &mut frame))
         {
             self.reset();
             return;
