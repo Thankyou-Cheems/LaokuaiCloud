@@ -2,7 +2,7 @@
 
 唠蒯让你和异地好友在 Windows 上玩局域网游戏，边玩边聊。全群共用一个游戏网络，语音分三个房间。可以只联机，也可以随时换房或退出语音，不会断开游戏连接。
 
-[官网下载 Windows 版](https://voice.ruikang.wang/) | [GitHub 预发布版 13](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.13) | [使用说明](friends/desktop/使用说明.txt) | [服务状态](https://status.ruikang.wang/)
+[官网下载 Windows 版](https://voice.ruikang.wang/) | [GitHub 预发布版 14](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.14) | [使用说明](friends/desktop/使用说明.txt) | [服务状态](https://status.ruikang.wang/)
 
 需要 Windows x64 和 WebView2 运行时。唠蒯内置 EasyTier，无需单独安装。
 
