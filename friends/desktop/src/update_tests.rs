@@ -71,8 +71,17 @@ fn swap_running_copy() {
         .spawn()
         .unwrap();
     let ok = p.wait().unwrap().success();
+    drop(p);
     let actual = fs::metadata(root.join("trial-client.exe")).unwrap().len();
-    fs::remove_dir_all(root).unwrap();
+    for attempt in 0..=30 {
+        match fs::remove_dir_all(&root) {
+            Ok(()) => break,
+            Err(e) if attempt < 30 && matches!(e.raw_os_error(), Some(5 | 32 | 145)) => {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            Err(e) => panic!("swap test cleanup failed: {e}"),
+        }
+    }
     assert!(ok);
     assert!(actual > fs::metadata(me).unwrap().len());
 }
