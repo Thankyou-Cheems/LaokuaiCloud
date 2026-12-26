@@ -1,26 +1,9 @@
-# 唠蒯云开发约定
+先读 `HANDOFF.md` 和 `friends/README.md`。唯一开发目录为 `D:\Dev\LaokuaiCloud`。
+旧 Task-6/owner 分工已结束。早期 Gryt、SFU、Electron 和 EasyTier 2.7.0 的构建及验收记录见交接文档中的固定快照。
 
-先读 `HANDOFF.md`。唯一开发目录为 `D:\Dev\LaokuaiCloud`。用户于
-2026-10-13 恢复本地审视、改进与历史清理；旧 Task-6/owner 分工已结束。
-
-## 产品目标
-
-首次添加 voice.ruikang.wang 输入一次社区密码，保存成员身份；以后恢复社区
-自动加入 EasyTier，不依赖进入语音房或另找联机开关。语音优先使用经媒体
-验证可用的 P2P，失败恢复 SFU。ET 不可用时社区认证和 SFU 语音仍可用。
-
-## 开发与验证
-
-- Windows shell 使用 `pwsh` 7、UTF-8 无 BOM；直接调用可执行文件，shell
-  编排写入 `.ps1`。工具入口见 `tools/enter-local-dev.ps1`。
-- 客户端、Voice SDK、Gryt 后端、SFU、ET 分别位于 `components/`；腾讯云
-  ET 与 Gryt/SFU 独立部署。ET 固定基线与产物见其 `provenance.json`。
-- 改入会/ET/语音接线时运行 `tools/check-core-contracts.ps1`，再按改动运行
-  对应类型、lint、行为检查。该命令是源码检查，不代表产品/网络验收。
-- 当前完成度和优先级见 `docs/PROJECT-REVIEW.md`；精确历史产物来源见
-  `release/manifest.json`，按需查 `release/acceptance/`。旧通过只适用其固定版本。
-- 优先验证首次入会、普通重启、无需开关的自动联机和真实双设备回退路径。
-  区分 ET 路径、WebRTC 媒体路径与物理直连；未知保持未知。
+- Windows 使用 PowerShell 7.4 或更新版本和 UTF-8 无 BOM。客户端在 `friends/desktop`，群管理在 `friends/control`，定制 EasyTier 及其来源在 `friends/et`。
+- 保留游戏网络和语音房间的独立性。改动联机或语音后，按 `friends/desktop/README.md` 和 `friends/README.md` 核对客户端和回环测试。真实跨网、游戏和音频设备需要实机验证。
+- 更新和分发见 `friends/updates/README.md`。保留原始更新包、签名材料、发布记录和网络组件。核对官网及更新流程时使用 `friends/publish.ps1 -Check`，演练时省略参数。
 - Git 提交使用已有有效身份和英中双语 Conventional Commit。
 
 ## 操作边界
@@ -42,5 +25,4 @@
 - 同名重建后仓库为 PUBLIC。每次推送先核对目标仓库及将公开的改动；只推
   明确的分支/标签，不使用 mirror 推送本地 Codex 检查点或恢复引用。
 
-旧流水记录在 `docs/history/2026-10-13-takeover/`，仅追溯时读取；其中临时
-任务分工和一次性许可不授权新运行。
+旧流水记录可从 `HANDOFF.md` 中的历史文档查看，仅追溯时读取。其中临时任务分工和一次性许可不授权新运行。

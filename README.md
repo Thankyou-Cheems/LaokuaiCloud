@@ -98,4 +98,4 @@ P2P 表示双方直连。无法直连时，同房的第三名队友可以代转�
 
 [EasyTier 修改、构建与许可](friends/et/README.md) | [群管理服务](friends/control/README.md) | [更新与发布](friends/updates/README.md) | [官网源码](friends/website/README.md)
 
-早期 Gryt 和 SFU 实验可查阅[开发记录](HANDOFF.md)、[源码材料](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/source-materials-20261013)和[历史清理记录](docs/history/2026-10-13-public-cleanup/README.md)。
+早期的 Electron 客户端、Gryt 和 SFU 已停用。需要追溯旧版本时，可查阅[历史源码与许可证](https://github.com/Thankyou-Cheems/LaokuaiCloud/tree/b1b072c35e4c3e2121a4d1aa6ea1c345a04f4ebc/components)、[构建与测试记录](https://github.com/Thankyou-Cheems/LaokuaiCloud/tree/b1b072c35e4c3e2121a4d1aa6ea1c345a04f4ebc/release)和[源码材料](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/source-materials-20261013)。
