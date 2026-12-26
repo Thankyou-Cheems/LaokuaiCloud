@@ -1,4 +1,4 @@
-// Laokuai modification for EasyTier 2.7.1. Licensed under LGPL-3.0.
+// Laokuai modification for EasyTier 2.7.2. Licensed under LGPL-3.0.
 use serde::{Deserialize, Serialize};
 use std::{
     net::UdpSocket,

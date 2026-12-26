@@ -84,7 +84,7 @@ const deps = fs.readFileSync(
   path.join(path.dirname(process.argv[2]), "EasyTier-dependencies.txt"),
   "utf8",
 );
-lines.push("", "EasyTier 2.7.1 | Additional crates.io dependencies", "");
+lines.push("", "EasyTier 2.7.2 | Additional crates.io dependencies", "");
 for (const line of deps.split(/\r?\n/)) {
   const match = /^(\S+) v(\S+) ([^(].*)$/.exec(line);
   if (!match) continue;

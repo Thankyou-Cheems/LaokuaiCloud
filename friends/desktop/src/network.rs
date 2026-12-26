@@ -22,15 +22,15 @@ const CORE: &str = "laokuai-core.exe";
 const FILES: [(&str, &[u8]); 3] = [
     (
         CORE,
-        include_bytes!("../../../.local/embedded10/laokuai-core.exe"),
+        include_bytes!("../../../.local/embedded272/laokuai-core.exe"),
     ),
     (
         "laokuai-cli.exe",
-        include_bytes!("../../../.local/embedded10/laokuai-cli.exe"),
+        include_bytes!("../../../.local/embedded272/laokuai-cli.exe"),
     ),
     (
         "wintun.dll",
-        include_bytes!("../../../.local/embedded10/wintun.dll"),
+        include_bytes!("../../../.local/embedded272/wintun.dll"),
     ),
 ];
 fn home() -> Result<PathBuf, ()> {
@@ -38,7 +38,7 @@ fn home() -> Result<PathBuf, ()> {
         .map_err(|_| ())?
         .parent()
         .ok_or(())?
-        .join("lk-network-10"))
+        .join("lk-network-272"))
 }
 fn data(file: &str) -> Result<PathBuf, ()> {
     let root = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or(())?)

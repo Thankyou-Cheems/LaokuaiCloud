@@ -8,5 +8,5 @@ function Get-VerifiedArchive([string]$Url,[string]$Path,[string]$Sha,[string]$Ta
     if((Get-FileHash -LiteralPath $Path).Hash -ne $Sha){throw "SHA256 mismatch in $Path"}
     Expand-Archive -LiteralPath $Path -DestinationPath $Target -Force
 }
-$file='easytier-windows-x86_64-v2.7.1.zip'
-Get-VerifiedArchive "https://github.com/EasyTier/EasyTier/releases/download/v2.7.1/$file" "$local/dist271/$file" '6279CE18906F345345780B2F0C507125FCAE861A54C45CC62EFE58D5312DE46B' "$local/dist271"
+$file='easytier-windows-x86_64-v2.7.2.zip'
+Get-VerifiedArchive "https://github.com/EasyTier/EasyTier/releases/download/v2.7.2/$file" "$local/dist272/$file" 'DB80FA6721DF18CD2A11DF9A9EE5061FC39D6CE2FFCA005F213EB2B5D9C8BC95' "$local/dist272"

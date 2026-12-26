@@ -1,16 +1,16 @@
 diff --git a/easytier-core/src/peers/mod.rs b/easytier-core/src/peers/mod.rs
-index b6a3e88..827403a 100644
+index 324a437..377d177 100644
 --- a/easytier-core/src/peers/mod.rs
 +++ b/easytier-core/src/peers/mod.rs
-@@ -13,0 +14 @@ pub(crate) mod relay_peer_map;
+@@ -14,0 +15 @@ pub(crate) mod relay_peer_map;
 +mod room;
 diff --git a/easytier-core/src/peers/peer_manager.rs b/easytier-core/src/peers/peer_manager.rs
-index 916137e..f097802 100644
+index 112b312..6708a6e 100644
 --- a/easytier-core/src/peers/peer_manager.rs
 +++ b/easytier-core/src/peers/peer_manager.rs
-@@ -3059,0 +3060 @@ impl PeerPacketRouter {
+@@ -3080,0 +3081 @@ impl PeerPacketRouter {
 +        super::room::start();
-@@ -3115 +3116,9 @@ impl PeerPacketRouter {
+@@ -3137 +3138,9 @@ impl PeerPacketRouter {
 -            if drop_relay_data {
 +            let assist = drop_relay_data
 +                && self.secure_mode_enabled
@@ -21,11 +21,7 @@ index 916137e..f097802 100644
 +                && ingress.peer_connection().is_some_and(|(p, _)| p == from_peer_id)
 +                && self.peers.has_peer(to_peer_id);
 +            if drop_relay_data && !assist {
-@@ -3148,2 +3157 @@ impl PeerPacketRouter {
--            hdr.forward_counter += 1;
--            let forward_counter = hdr.forward_counter;
-+            let forward_counter = hdr.forward_counter + 1;
-@@ -3150,0 +3159,15 @@ impl PeerPacketRouter {
+@@ -3159,0 +3169,15 @@ impl PeerPacketRouter {
 +            if assist {
 +                let valid = ret.try_for_each_packet_mut(|packet| {
 +                    packet.peer_manager_header().filter(|h| {
@@ -41,17 +37,17 @@ index 916137e..f097802 100644
 +                    return;
 +                }
 +            }
-@@ -3156,0 +3180,5 @@ impl PeerPacketRouter {
+@@ -3161,0 +3186,5 @@ impl PeerPacketRouter {
++            }
++
 +            if assist {
 +                let _ = self.peers.send_msg_directly(ret, to_peer_id).await;
 +                return;
-+            }
-+
 diff --git a/easytier-core/src/peers/relay_peer_map.rs b/easytier-core/src/peers/relay_peer_map.rs
-index 9223bf0..85dfa77 100644
+index 6c18ae6..48122b1 100644
 --- a/easytier-core/src/peers/relay_peer_map.rs
 +++ b/easytier-core/src/peers/relay_peer_map.rs
-@@ -101,0 +102,25 @@ impl RelayRouteTransport for PeerMapRelayRouteTransport {
+@@ -147,0 +148,25 @@ impl RelayRouteTransport for PeerMapRelayRouteTransport {
 +        if next_hop != dst_peer_id
 +            && msg.peer_session.is_some()
 +            && msg.peer_manager_header().is_some_and(|h| {

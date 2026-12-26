@@ -31,11 +31,11 @@
 
 | 命令 | 效果 |
 | --- | --- |
-| `./friends/publish.ps1 -Check` | 只读核对当前版本的 GitHub 标签、两个附件摘要、签名清单、Cloudflare 文件和官网链接 |
+| `./friends/publish.ps1 -Check` | 只读核对当前版本的 GitHub 标签、发布附件摘要、签名清单、Cloudflare 文件和官网链接 |
 | `./friends/publish.ps1` | 用临时密钥在隔离目录构建下一版，测试后运行 Wrangler 预演，不推送、不部署 |
 | `./friends/publish.ps1 -Publish` | 构建并发布下一版。遇到已有的未完成发布时继续原版 |
 
-1. 构建前核对线上版本和原始 ZIP，复用 11 版里逐字节核对过的联机组件和许可文件。修改 EasyTier 时先更新构建和核验流程。群管理测试、TypeScript、Rust、界面启动、音频和联机组件解压自检都通过后，才会制作更新文件。
+1. 构建前核对线上版本和原始 ZIP，用 [easytier.json](easytier.json) 校验本次使用的上游构建脚本、补丁、内置网络组件和配套许可。11 版原始 ZIP 仍用于历史归档和增量基线。群管理测试、TypeScript、Rust、界面启动、音频和联机组件解压自检都通过后，才会制作更新文件。
 2. 从最近三个支持自动更新的版本中选取基线。Zstandard 增量包只有更小时才会保留。上一版必须能走增量。客户端测试逐个验证还原、签名和全量回退。正式发布使用 Windows 当前用户的 DPAPI 保护的 Ed25519 私钥。公钥见 desktop/src/update-public.txt。
 3. 检查公开文件清单、摘要、单文件 25 MiB 和每次部署 2 万文件的上限。保留旧版不可变文件。构建使用本机资源，分发使用 [Workers 静态资源](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) 和 [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)。不启动云端构建、不启用按量付费存储。超出[免费限制](https://developers.cloudflare.com/workers/platform/limits/)时停止。
 4. 上传 GitHub 草稿并核对附件。部署静态文件后回读线上清单、增量、全量、ZIP 和摘要。确认一致后公开预发布版，等待官网每五分钟一次的同步任务更新主下载和备用下载。
@@ -48,4 +48,4 @@
 
 ## 发布机环境
 
-沿用桌面构建环境、Git、已登录的 GitHub CLI 和 Wrangler。Python 3.12 需安装 cryptography 和 zstandard，脚本也会从 `.local/update-build` 加载依赖。仓库的 `.local/publisher-tools.json` 记录 python 可执行文件、node 所在目录和 wrangler 所属 npm 项目目录，字段名分别为 `python`、`node`、`wrangler`。凭据仍由 Windows 用户环境和原有工具保管。更换电脑前先安排密钥恢复和历史包迁移。
+沿用桌面构建环境、Git、已登录的 GitHub CLI 和 Wrangler。Python 3.12 需安装 cryptography 和 zstandard，脚本也会从 `.local/update-build` 加载依赖。仓库的 `.local/publisher-tools.json` 记录 python 可执行文件、node 所在目录和 wrangler 所属 npm 项目目录，字段名分别为 `python`、`node`、`wrangler`。凭据仍由 Windows 用户环境和原有工具保管。更换电脑前先安排密钥恢复、历史包迁移，并保留发布机的 `.local/embedded272`。每次发布都要校验这个目录里的七个文件。需要更换网络组件时，先在独立目录按 [EasyTier 构建说明](../et/README.md) 重新构建并验证，再一起更新源码、摘要和使用说明。

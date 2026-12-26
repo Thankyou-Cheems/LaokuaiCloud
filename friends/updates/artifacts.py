@@ -129,7 +129,28 @@ def audit_zip(local, n):
             require(data == (local / f"friends{n:02}" / name).read_bytes(), f"Wrong ZIP entry {name}")
             require(not SECRET.search(data), f"Review sensitive data in {name}")
         for name in NETWORK:
-            require((local / "embedded10" / name).read_bytes() in z.read("Laokuai.exe"), name)
+            require((local / "embedded272" / name).read_bytes() in z.read("Laokuai.exe"), name)
+
+
+def network_inputs(folder):
+    return {
+        p.relative_to(folder).as_posix(): release.digest(p.read_bytes().replace(b"\r\n", b"\n"))
+        for p in folder.rglob("*") if p.is_file() and p.name != "README.md"
+    }
+
+
+def stage_network(work, cache):
+    pin = json.loads((work / "friends/updates/easytier.json").read_bytes())
+    require(pin["version"] == "2.7.2" and pin["source"] == network_inputs(work / "friends/et"),
+            "Review changed EasyTier build inputs")
+    require(set(pin["files"]) == NOTICES | set(NETWORK), "Incomplete EasyTier pin")
+    target = work / ".local/embedded272"
+    target.mkdir(parents=True)
+    for name, expected in pin["files"].items():
+        path = cache / name
+        require(check_file(path) == expected, f"Unverified EasyTier file: {name}")
+        shutil.copyfile(path, target / name)
+        require(check_file(target / name) == expected, f"Changed EasyTier file: {name}")
 
 
 def snapshot(work, n):
@@ -139,20 +160,8 @@ def snapshot(work, n):
         require(path.is_file() and not path.is_symlink(), f"Unexpected source {name}")
         (work / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, work / name)
-    require(not git("diff", "--name-only", tag(FIRST), "--", "friends/et"), "Review changed network build")
     local = work / ".local"
-    network = local / "embedded10"
-    network.mkdir(parents=True)
-    first = stored(FIRST) / archive(FIRST)
-    require(check_file(first) == BOOTSTRAP, "Original 11 ZIP required")
-    with zipfile.ZipFile(first) as z:
-        exe = z.read("Laokuai.exe")
-        for name in NETWORK:
-            raw = (LOCAL / "embedded10" / name).read_bytes()
-            require(raw in exe and len(raw) > 100000, f"Network binary changed: {name}")
-            (network / name).write_bytes(raw)
-        for name in NOTICES:
-            (network / name).write_bytes(z.read(name))
+    stage_network(work, LOCAL / "embedded272")
     source = LOCAL / "packages/speexdsp-1.2.1.tar.gz"
     (local / "packages").mkdir()
     shutil.copyfile(source, local / "packages" / source.name)

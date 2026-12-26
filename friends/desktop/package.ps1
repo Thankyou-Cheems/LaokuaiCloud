@@ -13,7 +13,7 @@ try {
     New-Item -ItemType Directory -Force -Path $out|Out-Null
     if($UsePinnedNetwork){
         foreach($name in 'Wintun.txt','EasyTier-dependencies.txt','GPL-3.0.txt','LGPL-3.0.txt'){
-            Copy-Item -LiteralPath "$local/embedded10/$name" -Destination $out
+            Copy-Item -LiteralPath "$local/embedded272/$name" -Destination $out
         }
     }else{
         pwsh -NoProfile -File ../et/build.ps1 -Destination $out

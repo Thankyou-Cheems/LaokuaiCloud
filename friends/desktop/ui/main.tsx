@@ -1216,7 +1216,7 @@ function App() {
                 (list.some((p) => !p.route)
                   ? "　" + list.filter((p) => !p.route).length + " 未知"
                   : "")
-              : "EasyTier　2.7.1"}
+              : "EasyTier　2.7.2"}
           </span>
         </div>
         {list.length || (inside && room) ? (

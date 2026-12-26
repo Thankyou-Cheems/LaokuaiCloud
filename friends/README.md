@@ -8,7 +8,7 @@
 
 ## 本地网络实验
 
-先运行 ./friends/prepare.ps1 获取并校验 EasyTier 2.7.1。确保未设置 LK_TEST_SECRET 后，在仓库根目录运行下面的命令。
+先运行 ./friends/prepare.ps1 获取并校验 EasyTier 2.7.2。确保未设置 LK_TEST_SECRET 后，在仓库根目录运行下面的命令。
 
 ~~~powershell
 node friends/probe.mjs
@@ -17,7 +17,7 @@ node friends/probe.mjs --bench
 node friends/probe.mjs --compat
 ~~~
 
-默认探针使用随机群密码、静态虚拟地址和本机回环节点，不创建 TUN。第一项强制中继，第二项测试直连和不同长度的 UDP 数据，第三项使用端口转发压测中继限速。第四项使用 .local/embedded10 内置组件，让一端打开兼容模式，另一端沿用普通模式，验证中继 UDP 数据。均不能替代两地真实游戏。使用云节点时，必须先取得本次联机测试授权。
+默认探针使用随机群密码、静态虚拟地址和本机回环节点，不创建 TUN。第一项强制中继，第二项测试直连和不同长度的 UDP 数据，第三项使用端口转发压测中继限速。第四项使用 .local/embedded272 内置组件，让一端打开兼容模式，另一端沿用普通模式，验证中继 UDP 数据。均不能替代两地真实游戏。使用云节点时，必须先取得本次联机测试授权。
 
 ## 云端
 

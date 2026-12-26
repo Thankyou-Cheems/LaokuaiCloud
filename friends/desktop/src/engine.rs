@@ -347,7 +347,7 @@ impl Engine {
             "copy" => self.address(s(&v["ip"]), v["dns"] == true),
             "diagnostics" => {
                 let mut log = format!(
-                    "唠蒯 {} / EasyTier 2.7.1\r\nrelay_mode={}\r\n",
+                    "唠蒯 {} / EasyTier 2.7.2\r\nrelay_mode={}\r\n",
                     env!("CARGO_PKG_VERSION_PRE"),
                     self.cfg.relay_mode
                 );

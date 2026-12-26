@@ -16,6 +16,37 @@ class Publication(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
+    def test_network_pin_rejects_drift(self):
+        cache = self.root / "cache"
+        cache.mkdir()
+        for name in a.NOTICES | set(a.NETWORK):
+            (cache / name).write_bytes(name.encode())
+        project = self.root / "source"
+        et = project / "friends/et"
+        et.mkdir(parents=True)
+        (et / "room.patch").write_bytes(b"rules\n")
+        config = project / "friends/updates/easytier.json"
+        config.parent.mkdir()
+        pin = {"version": "2.7.2", "source": a.network_inputs(et),
+               "files": {p.name: a.check_file(p) for p in cache.iterdir()}}
+        config.write_text(json.dumps(pin), encoding="utf8")
+        (et / "room.patch").write_bytes(b"rules\r\n")
+        a.stage_network(project, cache)
+        self.assertEqual((project / ".local/embedded272/laokuai-core.exe").read_bytes(),
+                         b"laokuai-core.exe")
+        (et / "room.patch").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "build inputs"):
+            a.stage_network(project, cache)
+        (et / "room.patch").write_bytes(b"rules\n")
+        (cache / "laokuai-core.exe").write_bytes(b"different")
+        with self.assertRaisesRegex(ValueError, "Unverified EasyTier"):
+            a.stage_network(shutil.copytree(project / "friends", self.root / "new/friends").parent,
+                            cache)
+        del pin["files"]["Wintun.txt"]
+        config.write_text(json.dumps(pin), encoding="utf8")
+        with self.assertRaisesRegex(ValueError, "Incomplete EasyTier"):
+            a.stage_network(project, cache)
+
     def test_only_static_assets(self):
         config = d.static_config()
         self.assertEqual(config["assets"]["directory"], "./assets")

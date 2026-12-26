@@ -3,15 +3,15 @@ param([Parameter(Mandatory)][string]$Destination)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
 $local=Join-Path (Split-Path (Split-Path $PSScriptRoot)) '.local'
-$target=Join-Path $local 'target-et10'
-$repo=Join-Path $local 'et10'
+$target=Join-Path $local 'target-et272'
+$repo=Join-Path $local 'et272'
 $patch=Join-Path $PSScriptRoot 'room.patch'
-$pin='0d9c52b169dc2112687ddefcf571cd01d383193c'
+$pin='2d5d1c9ee8538dbed4e3111f4f19e73a279a7d3c'
 $features='aes-gcm,socks5,quic,cli,tun,magic-dns,smoltcp,management,endpoint-discovery,tcp-hole-punch'
-$embedded=(New-Item -ItemType Directory -Force (Join-Path $local 'embedded10')).FullName
+$embedded=(New-Item -ItemType Directory -Force (Join-Path $local 'embedded272')).FullName
 $dest=(New-Item -ItemType Directory -Force $Destination).FullName
 if(!(Test-Path $repo)){
-    git -c core.autocrlf=false clone --depth 1 --branch v2.7.1 https://github.com/EasyTier/EasyTier.git $repo
+    git -c core.autocrlf=false clone --depth 1 --branch v2.7.2 https://github.com/EasyTier/EasyTier.git $repo
 }
 Push-Location $repo
 try {
@@ -21,7 +21,7 @@ try {
         git apply --unidiff-zero $patch
     }
     git apply --unidiff-zero --reverse --check $patch
-    $actual=Join-Path $local 'et10-changes.patch'
+    $actual=Join-Path $local 'et272-changes.patch'
     git -c core.abbrev=7 diff -U0 --output=$actual HEAD
     if([IO.File]::ReadAllText($actual).Replace("`r","") -cne [IO.File]::ReadAllText($patch).Replace("`r","")){
         throw 'Unexpected EasyTier changes. Use a clean build directory.'
@@ -46,4 +46,7 @@ try {
     cargo tree --edges normal,build --target x86_64-pc-windows-msvc --locked -p easytier --no-default-features --features $features --prefix none --format '{p} {l}' | ForEach-Object {
         $_.Replace($repo,'EasyTier').Replace(' (*)','')
     } | Sort-Object -Unique | Set-Content "$dest/EasyTier-dependencies.txt" -Encoding utf8
+    foreach($name in 'Wintun.txt','GPL-3.0.txt','LGPL-3.0.txt','EasyTier-dependencies.txt'){
+        Copy-Item -LiteralPath "$dest/$name" -Destination $embedded -Force
+    }
 } finally { Pop-Location }

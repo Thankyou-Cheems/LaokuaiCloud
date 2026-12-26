@@ -5,7 +5,7 @@ import dgram from 'node:dgram';
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 const compat=process.argv.includes('--compat');
-const root=resolve(import.meta.dirname,compat?'../.local/embedded10':'../.local/dist271/easytier-windows-x86_64');
+const root=resolve(import.meta.dirname,compat?'../.local/embedded272':'../.local/dist272/easytier-windows-x86_64');
 const binary=kind=>resolve(root,(compat?'laokuai':'easytier')+'-'+kind+'.exe');
 const bench=process.argv.includes('--bench');
 const direct=process.argv.includes('--direct');

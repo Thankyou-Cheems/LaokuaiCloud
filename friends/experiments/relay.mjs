@@ -6,10 +6,10 @@ import dgram from "node:dgram";
 import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
 const local = resolve(import.meta.dirname, "../../.local");
-const root = resolve(local, "dist271/easytier-windows-x86_64");
+const root = resolve(local, "dist272/easytier-windows-x86_64");
 const core = process.argv[2]
   ? resolve(process.argv[2])
-  : resolve(local, "embedded10/laokuai-core.exe");
+  : resolve(local, "embedded272/laokuai-core.exe");
 const secret = randomBytes(24).toString("hex");
 const children = [],
   sockets = [];

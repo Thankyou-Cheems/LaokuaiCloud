@@ -1,0 +1,20 @@
+{
+  "files": {
+    "EasyTier-dependencies.txt": "6fdf6e13cc481d667cf767a01abadafc71e5a5369a32cde914ad89f77058e116",
+    "GPL-3.0.txt": "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0",
+    "LGPL-3.0.txt": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+    "Wintun.txt": "183adac21e7d96c508c8fd34d394b7b6708bc81564ad1bad61ab66143a008cd2",
+    "laokuai-cli.exe": "4ed87f438d3c470ea12145d1e7ca010f00c0f600933b645656d3616641bdecc3",
+    "laokuai-core.exe": "8ef943efe7f7ff1d200db20ae7783574d3094833215f22d236678374bc280339",
+    "wintun.dll": "e5da8447dc2c320edc0fc52fa01885c103de8c118481f683643cacc3220dafce"
+  },
+  "source": {
+    ".gitattributes": "ed24293004ad72d37837567053619b4dc2ba6c00ebed4e1575ad8ed5c4fb483a",
+    "GPL-3.0.txt": "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0",
+    "Wintun.txt": "9aaf948856ce8845a762121306039ef09d0eeb4d9e4f4c355647d4081e818087",
+    "build.ps1": "eee3529b34f173ce5f8b68369c19f0a4eef6c9e4a33deede03b9d9bfa6456260",
+    "room.patch": "eb32d3a477ea12afccc14ddd52b76c6a364af0421a7ecad8da56c72a60233110",
+    "room.rs": "47da588ecd1f7975f72fd7586c153dfbb0ee0aeb41022c903367b7528d96d1db"
+  },
+  "version": "2.7.2"
+}
