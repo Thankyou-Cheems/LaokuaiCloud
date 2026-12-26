@@ -151,7 +151,20 @@ impl Launch {
         if self.relay_mode {
             args.push_str(" --disable-p2p true --disable-udp-hole-punching true");
         }
-        args.push_str(" --peers udp://124.221.119.113:3478 tcp://124.221.119.113:11015 --console-log-level error");
+        args.push_str(" --peers udp://124.221.119.113:3478 tcp://124.221.119.113:11015");
+        let mut classes = [false; 4];
+        for byte in self.key.bytes() {
+            classes[match byte {
+                b'a'..=b'z' => 0,
+                b'A'..=b'Z' => 1,
+                b'0'..=b'9' => 2,
+                _ => 3,
+            }] = true;
+        }
+        if classes.iter().filter(|&&v| v).count() >= 2 {
+            args.push_str(" derp://voice.ruikang.wang:443");
+        }
+        args.push_str(" --console-log-level error");
         Ok(args.split_whitespace().map(String::from).collect())
     }
 }
@@ -538,7 +551,8 @@ pub fn run(rx: Receiver<Value>) {
                     match routes(link.rpc) {
                         Ok(list) => {
                             let result = route_view(&list, link.ip, &link.host, adapter(link.ip));
-                            if result["hub"] == true
+                            if (result["hub"] == true
+                                || result["peers"].as_array().is_some_and(|p| !p.is_empty()))
                                 && result["ip"] != ""
                                 && !profile.key.is_empty()
                                 && !profile.auto
@@ -582,6 +596,12 @@ fn pinned_ip_and_routes() {
     let view = route_view(&routes, launch.ip(), "game-17", true);
     assert_eq!(view["peers"][0]["route"], 1);
     assert_eq!(view["ip"], "10.203.217.17");
+    assert!(!args.contains("derp://"));
+    let mut launch = launch;
+    launch.key.push('1');
+    let normal = launch.args().unwrap().join(" ");
+    assert!(normal.contains("derp://voice.ruikang.wang:443"));
+    assert!(!normal.contains(&launch.key));
     let compatible = Launch {
         relay_mode: true,
         ..launch
@@ -590,5 +610,6 @@ fn pinned_ip_and_routes() {
     .unwrap()
     .join(" ");
     assert!(compatible.contains("--disable-p2p true --disable-udp-hole-punching true"));
+    assert!(compatible.contains("derp://voice.ruikang.wang:443"));
     assert!(compatible.contains("--peers udp://") && compatible.contains("tcp://"));
 }

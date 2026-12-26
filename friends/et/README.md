@@ -1,6 +1,6 @@
 # 同房互助转发
 
-唠蒯在 [EasyTier 2.7.2](https://github.com/EasyTier/EasyTier/tree/2d5d1c9ee8538dbed4e3111f4f19e73a279a7d3c) 上保留同房互助功能。修改文件见 [room.patch](room.patch) 和 [room.rs](room.rs)，与上游一样使用 LGPL-3.0。群管理、地址分配和服务器限速保持原样。沿用上游的路由身份校验和转发计数，只允许已获同房许可的单跳代转。新增的 DERP 需要整张网络升级后再配置，本版没有接入第三方中继。
+唠蒯在 [EasyTier 2.7.2](https://github.com/EasyTier/EasyTier/tree/2d5d1c9ee8538dbed4e3111f4f19e73a279a7d3c) 上保留同房互助功能。修改文件见 [room.patch](room.patch) 和 [room.rs](room.rs)，与上游一样使用 LGPL-3.0。群管理、地址分配和服务器限速保持原样。沿用上游的路由身份校验和转发计数，只允许已获同房许可的单跳代转。内置核心通过 HTTPS 连接自建 DERP。只有连接指定的官网域名和 443 端口时才附带短时认证。每次升级连接使用独立随机数，服务端会拒绝重复请求。
 
 ## 一条语音或游戏路径如何建立
 

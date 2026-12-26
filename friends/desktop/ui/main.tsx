@@ -949,7 +949,7 @@ function App() {
   const count = (n: number) =>
     s.peers.filter((p) => p.room === n).length + Number(n === room);
   const state = online
-    ? s.hub
+    ? s.hub || s.peers.length > 0
       ? "已接入好友群"
       : "本机网卡已就绪"
     : (
@@ -995,7 +995,9 @@ function App() {
       : s.status === "error"
         ? "联机进程不可用，请退出后重新启动。"
         : online && !s.hub
-          ? "暂未连到群节点，已有直连仍可继续。"
+          ? s.peers.length > 0
+            ? "群节点暂不可用，已通过其他线路连接好友。"
+            : "暂未连到群节点，正在尝试备用线路。"
           : !s.audio && online
             ? "音频服务正在恢复。"
             : room
@@ -1199,7 +1201,7 @@ function App() {
             </button>
           </div>
         </nav>
-        <div className={"banner " + (s.hub ? "active" : "")}>
+        <div className={"banner " + (s.hub || s.peers.length > 0 ? "active" : "")}>
           <Link />
           {state}{c.relay_mode && online ? " · 加速器兼容" : ""}
           <span>

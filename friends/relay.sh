@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd /opt/stacks/laokuai-friends
-name=laokuai-friends-271
+name=laokuai-friends-272
 case "${1:-status}" in
   status)
     docker inspect "$name" -f 'state={{.State.Status}} started={{.State.StartedAt}} restarts={{.RestartCount}}'
@@ -12,7 +12,7 @@ case "${1:-status}" in
     [ "$(id -u)" = 0 ]
     [ -s secret.env ] && [ "$(stat -c %a secret.env)" = 600 ]
     grep -Eq '^ET_NETWORK_SECRET=[A-Za-z0-9_-]{16,64}$' secret.env
-    printf '%s  %s\n' 442d846bae32b644b42e69edbc15080c31ca0c5ae078e8e593d61b5ecf38114f bin/easytier-core 3e251c060ba574cf124b9a36caf2663a63e4ea30ba746e96aee080905a2d9c5b bin/easytier-cli | sha256sum -c -
+    printf '%s  %s\n' f49cfa5474989eddae1bff258846437fc9cee2b5d0ea5dbe0343e63c36aa9366 bin/easytier-core 04c8b19a8c3058b09d6abbf2b4fdc08f8b17ad75e2b8b256a4e8d9df7bbee6b6 bin/easytier-cli | sha256sum -c -
     if docker container inspect "$name" >/dev/null 2>&1 || ss -Hlun 'sport = :3478' | grep -q .; then echo 'target occupied'; exit 2; fi
     limit=${RELAY_BYTES_PER_SECOND:-375000}
     case "$limit" in ''|*[!0-9]*) exit 2;; esac
