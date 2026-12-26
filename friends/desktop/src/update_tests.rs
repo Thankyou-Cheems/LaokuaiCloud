@@ -141,6 +141,13 @@ fn real_release() {
     };
     let data = get("channel.json", 65536).unwrap();
     let r = signed(&data, KEY).unwrap();
+    assert!(manifest(Ok(data.clone()), || panic!("unexpected backup")).is_ok());
+    assert!(
+        manifest(Err(()), || Ok((r.version, data.clone())))
+            .unwrap()
+            .1
+    );
+    assert!(manifest(Err(()), || Ok((r.version + 1, data.clone()))).is_err());
     assert_eq!(r.version, version());
     let mut tampered: serde_json::Value = serde_json::from_slice(&data).unwrap();
     tampered["payload"] = serde_json::json!(STANDARD.encode(b"{}"));
@@ -150,10 +157,12 @@ fn real_release() {
     assert!(!r.deltas.is_empty());
     for p in &r.deltas {
         let base = fs::read(root.join(format!("friends{:02}/Laokuai.exe", p.from))).unwrap();
-        let (changed, delta) = r.recover(p.from, &base, get).unwrap();
+        let (changed, delta) = r.recover(p.from, &base, |n, b| get(n, b.size)).unwrap();
         assert!(delta);
         assert_eq!(digest(&changed), digest(&current));
-        let (full, used) = r.recover(p.from, b"different local file", get).unwrap();
+        let (full, used) = r
+            .recover(p.from, b"different local file", |n, b| get(n, b.size))
+            .unwrap();
         assert!(!used);
         assert_eq!(digest(&full), digest(&current));
         eprintln!(
@@ -161,4 +170,42 @@ fn real_release() {
             p.from, r.version, p.blob.size, r.full.size
         );
     }
+}
+#[test]
+fn mirror_chooses_only_published_friend_tags() {
+    assert_eq!(github_version(br#"[{"tag_name":"v0.1.0-friends.18","draft":true},{"tag_name":"v0.1.0-friends.13","draft":false},{"tag_name":"other","draft":false}]"#),Ok(13));
+    assert!(github_version(br#"[{"tag_name":"v0.1.0-friends.12","draft":false}]"#).is_err());
+    assert!(release_redirect("https://release-assets.githubusercontent.com/item?x=y").is_ok());
+    for invalid in [
+        "https://objects.githubusercontent.com.example.org/a",
+        "http://release-assets.githubusercontent.com/a",
+        "https://release-assets.githubusercontent.com@other.net/x",
+        "https://localhost/x",
+        "/relative",
+    ] {
+        assert!(release_redirect(invalid).is_err());
+    }
+    assert!(manifest(Err(()), || Ok((13, b"invalid".to_vec()))).is_err());
+}
+#[test]
+fn mirror_retries_once_and_checks_both_sources() {
+    let blob = Blob {
+        size: 2,
+        sha256: digest(b"ok"),
+    };
+    for preferred in [true, false] {
+        let mut calls = vec![];
+        let result = verified_blob(&blob, preferred, |backup| {
+            calls.push(backup);
+            if backup == preferred {
+                Ok(b"xx".to_vec())
+            } else {
+                Ok(b"ok".to_vec())
+            }
+        });
+        assert_eq!(result.unwrap(), b"ok");
+        assert_eq!(calls, [preferred, !preferred]);
+    }
+    assert!(verified_blob(&blob, false, |_| Err(())).is_err());
+    assert!(verified_blob(&blob, true, |_| Ok(b"bad".to_vec())).is_err());
 }

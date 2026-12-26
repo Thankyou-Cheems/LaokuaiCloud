@@ -11,34 +11,41 @@ import source
 PENDING = a.CACHE / "pending"
 
 
-def check(n, folder=None):
+def check(n, folder=None, *, browser=False):
     hashes = a.inventory(folder or a.stored(n), n, d.public_key())
     refs = source.remote(n)
     a.require(refs.get("refs/tags/" + a.tag(n)) == a.git("rev-parse", a.tag(n)), "Source tag mismatch")
     versions = d.editions()
     a.require(max(versions) == n and not versions[n], "GitHub has another release or draft")
     a.require(not d.check_assets(n, hashes)[1], "GitHub draft")
+    if browser:
+        return hashes
     d.verify_cdn(hashes)
     d.verify_site(n)
     print(f"Verified v{n} signature, GitHub tag, attachments, Cloudflare and website")
     return hashes
 
 
-def prepare(work, live):
+def prepare(work, live, *, browser=False):
     previous = a.current()
     n = previous + 1
     base = a.git("rev-parse", "HEAD")
     if live:
         a.require(source.clean() == base, "Check source")
         main = source.preflight(n, base)
-    before = check(previous)
+    before = check(previous, browser=browser)
     a.require(not (a.CACHE / f"v{n}").exists(), "Release folder already exists")
     print(f"Building {previous} -> {n} ({'publish' if live else 'rehearsal'})")
     folder, paths = a.build(work, n, live)
     key = (work / a.KEY).read_bytes()
     stage = work / ".local/cloudflare"
     expected = d.stage(folder, n, key, stage)
-    d.wrangler(stage, expected)
+    if browser:
+        a.require(live, "Use the browser release entry point")
+        d.static_config()
+        d.verify_stage(stage, expected)
+    else:
+        d.wrangler(stage, expected)
     if not live:
         a.require(key.strip() != d.public_key().strip(), "Expected a temporary key")
         a.require(a.current() == previous and a.git("rev-parse", "HEAD") == base and

@@ -132,6 +132,10 @@ def check_assets(n, hashes, allow_missing=False):
     item = json.loads(gh("view", tag(n), "--json", "tagName,isDraft,isPrerelease,assets"))
     require(item["tagName"] == tag(n) and item["isPrerelease"], "Unexpected release type")
     needed = {archive(n), archive(n) + ".sha256"}
+    if n >= 13:
+        needed.update({"channel.json", f"v{n}-full.bin"})
+        needed.update(name for name in hashes if re.fullmatch(rf"v{n}-from-[0-9]+\.bin", name))
+        require(set(hashes) == needed, "Invalid signed release inventory")
     for asset in item["assets"]:
         name = asset["name"]
         require(name in needed and asset["digest"] == "sha256:" + hashes[name],

@@ -9,6 +9,7 @@
   <link rel="icon" href="/assets/laokuai.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/site-v1.css">
   <link rel="preload" href="/assets/mascot.png" as="image">
+  <script defer src="/assets/choose-v1.js"></script>
 </head>
 <body>
 <header class="wrap">
@@ -27,6 +28,7 @@
         <a class="download" href="@@URL@@" aria-label="下载唠蒯 Windows x64 版"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M1 4 10 2.8v8.4H1zm10.6-1.4L23 1v10.2H11.6zM1 12.8h9v8.4L1 20zm10.6 0H23V23l-11.4-1.6z"/></svg>下载 Windows 版<svg class="arr" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 17h14"/></svg></a>
         <a class="updates" href="@@SECONDARY@@">@@LABEL@@ <span aria-hidden="true">↗</span></a>
       </div>
+      <p id="choice" aria-live="polite" class="meta"></p>
       <div class="meta"><a href="@@NOTES@@">@@VERSION@@</a><i></i>Windows x64<i></i>ZIP · @@SIZE@@</div>
     </div>
     <div class="art">
@@ -82,7 +84,7 @@
   </div>
 </section>
 </main>
-<footer class="wrap"><span>唠蒯 · 来唠嗑吧</span><a href="https://status.ruikang.wang/">服务状态 ↗</a><a href="https://github.com/Thankyou-Cheems/LaokuaiCloud">GitHub ↗</a></footer>
+<footer class="wrap"><span>唠蒯 · 来唠嗑吧</span><a href="https://status.ruikang.wang/">服务状态 ↗</a><a href="https://status.ruikang.wang/api/backup">备用入口</a><a href="https://github.com/Thankyou-Cheems/LaokuaiCloud">GitHub ↗</a></footer>
 <script async type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"f505d0787e9243dc868273bde2104702"}'></script>
 </body>
 </html>

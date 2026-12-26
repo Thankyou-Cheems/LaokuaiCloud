@@ -53,6 +53,19 @@ class Publication(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "digest"):
                 d.check_assets(12, {name: "changed"}, True)
 
+    def test_signed_backup_release(self):
+        name = a.archive(13)
+        files = [name, name + ".sha256", "channel.json", "v13-full.bin", "v13-from-12.bin"]
+        hashes = dict.fromkeys(files, "a" * 64)
+        record = dict(tagName=a.tag(13), isDraft=True, isPrerelease=True,
+                      assets=[dict(name=x, digest="sha256:" + hashes[x]) for x in files])
+        with patch.object(d, "gh", return_value=json.dumps(record)):
+            self.assertEqual(d.check_assets(13, hashes), (set(), True))
+            with self.assertRaises(ValueError):
+                d.check_assets(13, {**hashes, "local.log": "wrong"})
+            with self.assertRaises(ValueError):
+                d.check_assets(13, {**hashes, "v13-full.bin": "wrong"})
+
     def test_bump_past_x64(self):
         paths = ("README.md", "friends/README.md", "friends/desktop/README.md",
                  "friends/desktop/使用说明.txt", "friends/desktop/Cargo.toml",

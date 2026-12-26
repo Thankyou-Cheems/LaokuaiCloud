@@ -83,37 +83,131 @@ fn signed(bytes: &[u8], public: &str) -> Result<Release> {
     }
     Ok(release)
 }
+const REPO: &str = "https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/download";
+const RELEASES: &str =
+    "https://api.github.com/repos/Thankyou-Cheems/LaokuaiCloud/releases?per_page=12";
+
 fn fetch(name: &str, limit: usize) -> Result<Vec<u8>> {
+    request(&format!("{HOST}{name}"), limit, false)
+}
+
+fn release_redirect(location: &str) -> Result<&str> {
+    let uri = location.parse::<ureq::http::Uri>().map_err(|_| ())?;
+    match (uri.scheme_str(), uri.authority().map(|s| s.as_str())) {
+        (
+            Some("https"),
+            Some("release-assets.githubusercontent.com" | "objects.githubusercontent.com"),
+        ) => Ok(location),
+        _ => Err(()),
+    }
+}
+
+fn request(url: &str, limit: usize, asset: bool) -> Result<Vec<u8>> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .https_only(true)
         .max_redirects(0)
-        .timeout_global(Some(Duration::from_secs(if limit > 65536 {
+        .timeout_global(Some(Duration::from_secs(if limit > 1048576 {
             120
         } else {
             14
         })))
         .build()
         .into();
-    let mut r = agent
-        .get(format!("{HOST}{name}"))
-        .header("Accept-Encoding", "identity")
-        .call()
-        .map_err(|_| ())?;
+    let get = |target: &str| {
+        agent
+            .get(target)
+            .header("User-Agent", "Laokuai-Friends-Update")
+            .header("Accept-Encoding", "identity")
+            .call()
+            .map_err(|_| ())
+    };
+    let mut r = get(url)?;
+    if asset && matches!(r.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
+        let location = r
+            .headers()
+            .get("location")
+            .ok_or(())?
+            .to_str()
+            .map_err(|_| ())?;
+        r = get(release_redirect(location)?)?;
+    }
     if r.status() != 200 {
         return Err(());
     }
-    r.body_mut()
+    let data = r
+        .body_mut()
         .with_config()
         .limit(limit as u64 + 1)
         .read_to_vec()
-        .map_err(|_| ())
+        .map_err(|_| ())?;
+    if data.len() > limit {
+        return Err(());
+    }
+    Ok(data)
+}
+
+fn github(n: u32, name: &str, limit: usize) -> Result<Vec<u8>> {
+    request(&format!("{REPO}/v0.1.0-friends.{n}/{name}"), limit, true)
+}
+
+fn github_version(data: &[u8]) -> Result<u32> {
+    #[derive(Deserialize)]
+    struct Tag {
+        tag_name: String,
+        draft: bool,
+    }
+    let rows: Vec<Tag> = serde_json::from_slice(data).map_err(|_| ())?;
+    rows.into_iter()
+        .filter(|r| !r.draft)
+        .filter_map(|r| {
+            r.tag_name
+                .strip_prefix("v0.1.0-friends.")?
+                .parse::<u32>()
+                .ok()
+        })
+        .filter(|n| *n >= 13)
+        .max()
+        .ok_or(())
+}
+
+fn manifest(
+    primary: Result<Vec<u8>>,
+    fallback: impl FnOnce() -> Result<(u32, Vec<u8>)>,
+) -> Result<(Release, bool)> {
+    if let Ok(r) = primary.and_then(|b| signed(&b, KEY)) {
+        return Ok((r, false));
+    }
+    let (n, data) = fallback()?;
+    let r = signed(&data, KEY)?;
+    if r.version != n {
+        return Err(());
+    }
+    Ok((r, true))
+}
+
+fn verified_blob(
+    blob: &Blob,
+    prefer_backup: bool,
+    mut get: impl FnMut(bool) -> Result<Vec<u8>>,
+) -> Result<Vec<u8>> {
+    if blob.size == 0 || blob.size > MAX {
+        return Err(());
+    }
+    for backup in [prefer_backup, !prefer_backup] {
+        if let Ok(bytes) = get(backup) {
+            if bytes.len() == blob.size && digest(&bytes) == blob.sha256 {
+                return Ok(bytes);
+            }
+        }
+    }
+    Err(())
 }
 impl Release {
     fn recover(
         &self,
         current: u32,
         base: &[u8],
-        mut download: impl FnMut(&str, usize) -> Result<Vec<u8>>,
+        mut download: impl FnMut(&str, &Blob) -> Result<Vec<u8>>,
     ) -> Result<(Vec<u8>, bool)> {
         if self.version <= current {
             return Err(());
@@ -122,7 +216,7 @@ impl Release {
             if b.size > MAX || b.size == 0 {
                 return Err(());
             }
-            let raw = download(&name, b.size)?;
+            let raw = download(&name, b)?;
             if raw.len() != b.size || digest(&raw) != b.sha256 {
                 return Err(());
             }
@@ -290,7 +384,10 @@ impl Updates {
         });
     }
     fn prepare(&self, core: &Control) -> Result<Option<(Ready, u32, bool)>> {
-        let release = signed(&fetch("channel.json", 65536)?, KEY)?;
+        let (release, prefer_backup) = manifest(fetch("channel.json", 65536), || {
+            let n = github_version(&request(RELEASES, 1048576, false)?)?;
+            Ok((n, github(n, "channel.json", 65536)?))
+        })?;
         if release.version <= version() {
             return Ok(None);
         }
@@ -300,7 +397,7 @@ impl Updates {
         }
         let base = fs::read(&path).map_err(|_| ())?;
         self.0.lock().unwrap().status = format!("正在下载 {} 版", release.version);
-        let (target, patch) = release.recover(version(), &base, |file, n| {
+        let (target, patch) = release.recover(version(), &base, |file, blob| {
             if core.view.lock().unwrap()["room"].as_u64().unwrap_or(0) > 0 {
                 self.0.lock().unwrap().status = "离开语音房后更新".into();
                 while core.view.lock().unwrap()["room"].as_u64().unwrap_or(0) > 0 {
@@ -308,7 +405,14 @@ impl Updates {
                 }
                 self.0.lock().unwrap().status = format!("正在下载 {} 版", release.version);
             }
-            fetch(file, n)
+            let n = blob.size;
+            verified_blob(blob, prefer_backup, |backup| {
+                if backup {
+                    github(release.version, file, n)
+                } else {
+                    fetch(file, n)
+                }
+            })
         })?;
         Ok(Some((
             Ready::create(path, &base, &target, &release)?,
