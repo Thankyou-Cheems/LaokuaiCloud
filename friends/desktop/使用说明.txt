@@ -1,4 +1,4 @@
-唠蒯    好友联机测试版 12
+唠蒯    好友联机测试版 13
 Windows x64 · WebView2 Runtime
 
 10 版和更早版本请手动下载最新版，退出旧客户端后解压到新目录。官网 https://voice.ruikang.wang/
@@ -62,6 +62,6 @@ P2P 表示直连。延迟和丢包来自语音端口最近 20 次探测，不等
 音频使用 WASAPI、CPAL、Opus 和 SpeexDSP。许可声明见同包文本。
 EasyTier 2.7.1 由唠蒯修改选路与转发，按 LGPL-3.0 提供，见 LGPL-3.0.txt、GPL-3.0.txt、EasyTier-dependencies.txt。Wintun 许可见 Wintun.txt。
 上游 https://github.com/EasyTier/EasyTier/tree/0d9c52b169dc2112687ddefcf571cd01d383193c
-修改与构建 https://github.com/Thankyou-Cheems/LaokuaiCloud/tree/v0.1.0-friends.12/friends/et
+修改与构建 https://github.com/Thankyou-Cheems/LaokuaiCloud/tree/v0.1.0-friends.13/friends/et
 
-其他依赖见 THIRD-PARTY.txt。对应源码 https://github.com/Thankyou-Cheems/LaokuaiCloud/tree/v0.1.0-friends.12/friends
+其他依赖见 THIRD-PARTY.txt。对应源码 https://github.com/Thankyou-Cheems/LaokuaiCloud/tree/v0.1.0-friends.13/friends

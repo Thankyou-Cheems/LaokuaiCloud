@@ -1,6 +1,6 @@
 # 唠蒯 · 好友联机
 
-[官网](https://voice.ruikang.wang/) · [Windows x64 预发布版 12](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.12) · [使用说明](friends/desktop/使用说明.txt) · [源码与构建](friends/desktop/README.md)
+[官网](https://voice.ruikang.wang/) · [Windows x64 预发布版 13](https://github.com/Thankyou-Cheems/LaokuaiCloud/releases/tag/v0.1.0-friends.13) · [使用说明](friends/desktop/使用说明.txt) · [源码与构建](friends/desktop/README.md)
 
 11 版改进外放回声消除，加入签名验证和增量更新。旧版请先手动下载一次。需要 Windows x64 和 WebView2。请在新目录解压，运行 Laokuai.exe，首次加入时输入群主提供的群密码。
 
