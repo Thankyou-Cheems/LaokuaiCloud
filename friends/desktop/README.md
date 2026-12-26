@@ -1,4 +1,4 @@
-# 唠蒯 14 · Windows x64
+# 唠蒯 15 · Windows x64
 
 收到语音时，播放器先缓存两帧。队列短暂断流时保留待播序号，最多等待三个 20 毫秒周期。后续包确认中间缺帧时，尝试用下一包的 Opus 带内纠错数据修复。积压时只保留最近八帧。声卡的播放和采集时间用于对齐回声参考，回声消除可在关闭降噪时独立工作。
 
@@ -22,7 +22,7 @@
 
 ~~~powershell
 ./friends/desktop/package.ps1
-./friends/desktop/verify.ps1 -Zip .local/Laokuai-Friends-14-win-x64.zip
+./friends/desktop/verify.ps1 -Zip .local/Laokuai-Friends-15-win-x64.zip
 ~~~
 
 package.ps1 会执行群管理测试、界面构建、Rust 构建与测试，按白名单打包并解压自检。verify.ps1 使用隔离配置启动隐藏窗口和真实音频进程，验证界面重载、配置往返和合成音频。在隔离目录用 --prepare 校验内置组件释放、损坏修复和独立路径。不会启动真实组网。手动运行 Rust 测试时将 LK_TEST_BINARY 指向同一源码构建的 Laokuai.exe。
